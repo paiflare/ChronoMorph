@@ -1,0 +1,25 @@
+# Окружение
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+
+# Артефакты и данные
+outputs/
+data/clips/*
+!data/clips/.gitkeep
+data/styles/*
+!data/styles/.gitkeep
+
+# Медиа и веса
+*.mp4
+*.mov
+*.safetensors
+*.ckpt
+*.pt
+*.pth
+
+# Локальное
+.DS_Store
+.env

@@ -1,0 +1,8 @@
+# День 1: сквозной срез.
+# Видео -> кадры -> SD1.5 img2img -> видео. Один стиль.
+extends: base.yaml
+
+backend: sd15
+input: data/clips/demo.mp4
+output: outputs/day1/demo.mp4
+max_frames: 40
