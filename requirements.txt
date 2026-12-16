@@ -1,0 +1,19 @@
+# Ядро ML-стека. torch ставится отдельно: scripts/install_torch.sh
+# Версии зафиксированы под связку SD1.5 + ControlNet + AnimateDiff.
+diffusers==0.31.0
+transformers==4.46.3
+accelerate==1.1.1
+peft==0.13.2
+safetensors==0.4.5
+huggingface-hub==0.26.2
+
+# Утилиты
+# numpy 1.x — проверенная связка со стеком diffusers 0.31 / transformers 4.46
+numpy>=1.26,<2
+Pillow>=10,<14
+PyYAML>=6,<7
+tqdm>=4.66,<5
+imageio-ffmpeg>=0.5,<1
+
+# Тесты (нужны с первого дня)
+pytest>=8,<10

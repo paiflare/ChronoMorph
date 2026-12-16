@@ -1,0 +1,42 @@
+# Базовые настройки. День N переопределяет только то, что меняется.
+backend: sd15
+
+resolution: 512
+fps: 8
+max_frames: 40
+seed: 42
+
+render:
+  model_id: stable-diffusion-v1-5/stable-diffusion-v1-5
+  steps: 20
+  guidance: 7.0
+  strength: 0.7
+  low_vram: false
+
+# Стили курса. Конкретные LoRA-файлы кладём в data/styles/ или loras/.
+# Триггер-слово входит в prompt.
+styles:
+  anime:
+    prompt: >-
+      anime style, bold clean outlines, cel shading, a person walking down a street
+    negative: >-
+      photo, realistic, blurry, low quality, deformed, extra fingers
+  arcane:
+    prompt: >-
+      arcane style, painterly illustration, bold shapes, stylized faces,
+      a person walking down a street
+    negative: >-
+      photo, realistic, blurry, low quality, deformed, extra fingers, watermark
+  gta:
+    prompt: >-
+      gtav style, game artwork, bold poster shading, a person walking down a street
+    negative: >-
+      photo, blurry, low quality, deformed, extra fingers, watermark, text
+  pixel:
+    prompt: >-
+      pixel_art, 8-bit, blocky, low-res, a person walking down a street
+    negative: >-
+      photo, realistic, blurry, smooth gradients, low quality, watermark
+
+timeline:
+  - {t: 0.0, style: anime}
