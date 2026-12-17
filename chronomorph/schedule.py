@@ -28,6 +28,18 @@ def build_plan(n_frames: int, cfg: AppConfig) -> list[FramePlan]:
         )
 
     # TODO(«ВРЕМЯ и ИНТЕГРАЦИЯ»)
-    raise NotImplementedError(
-        "Зона «Время и интеграция»: реализуйте build_plan — см. docs/tasks/day1.md."
-    )
+    frame_plans : list[FramePlan]=[]
+    fps=cfg.fps
+    style=cfg.styles[cfg.timeline[0].style]
+
+    for i in range(n_frames):
+        frame=FramePlan(
+            index=i,
+            time=i/fps,
+            prompt=style.prompt,
+            negative=style.negative
+        )
+        frame_plans.append(frame)
+    
+    return frame_plans
+
