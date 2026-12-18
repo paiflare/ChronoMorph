@@ -27,7 +27,6 @@ def extract_control_maps(
 ) -> list[np.ndarray]:
     """Извлечь карты контроля из ОРИГИНАЛЬНЫХ кадров клипа."""
 
-    # TODO(«КАРТЫ КОНТРОЛЯ: softedge и canny»)
     if kind not in ALLOWED_KINDS:
         raise ValueError(f"Такого kind не существует {kind}")
 

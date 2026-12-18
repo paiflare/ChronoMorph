@@ -24,16 +24,6 @@ def extract_aux_maps(
     resolution: int | None = None,
 ) -> list[np.ndarray]:
     """Построить карты depth или pose через controlnet_aux (лениво).
-
-    Подсказки:
-    - from controlnet_aux import MidasDetector, OpenposeDetector;
-    - для depth: MidasDetector.from_pretrained("lllyasviel/Annotators");
-    - для pose: OpenposeDetector.from_pretrained("lllyasviel/Annotators");
-    - каждый кадр переводится в RGB и при необходимости ресайзится
-      до resolution×resolution;
-    - detector(image) возвращает PIL-изображение, результат нужно
-      привести к np.uint8 H×W×3;
-    - вернуть список длиной clip.n_frames.
     """
     try:
         from controlnet_aux import MidasDetector, OpenposeDetector
