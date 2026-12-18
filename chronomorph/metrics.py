@@ -1,6 +1,4 @@
 """Метрики качества.
-
-ЗОНА «РЕНДЕР и МЕТРИКА» (день 1): flicker и write_report.
 """
 
 from __future__ import annotations

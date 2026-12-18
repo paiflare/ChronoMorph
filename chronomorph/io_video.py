@@ -1,8 +1,4 @@
-"""Чтение и запись видео. Единственное место, где живёт ffmpeg.
-
-ЗОНА «ВИДЕО» (день 1). Реализуйте load_video и save_video по
-docs/tasks/day1.md. make_test_clip и _frame_filter уже готовы — их не трогаем.
-"""
+"""Чтение и запись видео. Единственное место, где живёт ffmpeg."""
 
 from __future__ import annotations
 
@@ -40,7 +36,6 @@ def load_video(
     if max_frames < 1:
         raise ValueError("max_frames должен быть >= 1")
 
-    # TODO(«ВИДЕО»)
     with tempfile.TemporaryDirectory() as tmp_dir:
         tmp_path = Path(tmp_dir)
         out_patern = tmp_path / "frame_%04d.png"
@@ -59,7 +54,7 @@ def load_video(
                 frames.append(np.array(img.convert("RGB"), dtype = np.uint8))
 
     if not frames:
-        raise ("Не удалось извлечь ни одного кадра")
+        raise RuntimeError("Не удалось извлечь ни одного кадра")
     
     return Clip(frames, fps, path)
 
@@ -77,7 +72,6 @@ def save_video(
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
 
-    # TODO(«ВИДЕО»)
     with tempfile.TemporaryDirectory() as tmp_dir:
         tmp_path = Path(tmp_dir)
 

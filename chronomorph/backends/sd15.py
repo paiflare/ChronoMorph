@@ -1,12 +1,14 @@
 """Реальный бэкенд: SD 1.5 img2img.
 
-ЗОНА «РЕНДЕР» (день 1): базовый img2img. torch/diffusers импортируются
-лениво, чтобы CPU-тесты работали без них.
+torch/diffusers импортируются лениво, чтобы CPU-тесты работали без них.
 """
 
 from __future__ import annotations
 
+import time
+
 import numpy as np
+from PIL import Image
 
 from ..config import AppConfig
 from ..types import Clip, FramePlan
@@ -17,10 +19,37 @@ class SD15Renderer:
     name = "sd15"
 
     def __init__(self, cfg: AppConfig) -> None:
-        # TODO(«РЕНДЕР»)
-        raise NotImplementedError(
-            "Зона «Рендер»: реализуйте SD15Renderer — см. docs/tasks/day1.md."
+        self.cfg = cfg
+        self._pipe = None
+        self._torch = None
+        self._device = "cpu"
+
+    def _load(self) -> None:
+        try:
+            import torch
+            from diffusers import StableDiffusionImg2ImgPipeline
+        except ImportError as exc:  # noqa: BLE001
+            raise RuntimeError(
+                "Для backend=sd15 нужны torch и diffusers. "
+                "Установите: bash scripts/install_torch.sh && "
+                "pip install -r requirements.txt"
+            ) from exc
+
+        dtype = torch.float16 if torch.cuda.is_available() else torch.float32
+        pipe = StableDiffusionImg2ImgPipeline.from_pretrained(
+            self.cfg.render.model_id,
+            torch_dtype=dtype,
+            safety_checker=None,
+            requires_safety_checker=False,
         )
+        if self.cfg.render.low_vram:
+            pipe.enable_attention_slicing()
+            pipe.enable_vae_slicing()
+
+        self._device = "cuda" if torch.cuda.is_available() else "cpu"
+        pipe.to(self._device)
+        self._pipe = pipe
+        self._torch = torch
 
     def render(
         self,
@@ -30,8 +59,32 @@ class SD15Renderer:
         progress: Progress | None = None,
         control_maps: list[np.ndarray] | None = None,
     ) -> list[np.ndarray]:
-        # TODO(«РЕНДЕР»)
-        raise NotImplementedError(
-            "Зона «Рендер»: реализуйте SD15Renderer.render — "
-            "см. docs/tasks/day1.md."
-        )
+        if len(plan) != clip.n_frames:
+            raise ValueError(
+                f"План ({len(plan)} кадров) не совпадает с клипом "
+                f"({clip.n_frames} кадров)."
+            )
+        if self._pipe is None:
+            self._load()
+
+        torch = self._torch
+        generator = torch.Generator(device=self._device).manual_seed(cfg.seed)
+        started = time.time()
+        frames: list[np.ndarray] = []
+        for index, (frame, frame_plan) in enumerate(zip(clip.frames, plan)):
+            image = Image.fromarray(frame).convert("RGB").resize(
+                (cfg.resolution, cfg.resolution)
+            )
+            result = self._pipe(
+                prompt=frame_plan.prompt,
+                negative_prompt=frame_plan.negative or None,
+                image=image,
+                strength=cfg.render.strength,
+                num_inference_steps=cfg.render.steps,
+                guidance_scale=cfg.render.guidance,
+                generator=generator,
+            ).images[0]
+            frames.append(np.asarray(result.convert("RGB"), dtype=np.uint8))
+            if progress is not None:
+                progress(index, len(plan), time.time() - started)
+        return frames

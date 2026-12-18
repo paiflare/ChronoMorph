@@ -1,6 +1,4 @@
 """Расписание стиля по времени.
-
-ЗОНА «ВРЕМЯ и ИНТЕГРАЦИЯ» (день 1): build_plan для одного стиля.
 """
 
 from __future__ import annotations
@@ -26,8 +24,6 @@ def build_plan(n_frames: int, cfg: AppConfig) -> list[FramePlan]:
             "Переходы между стилями появятся в день 4. "
             "Сейчас в timeline должен быть один стиль."
         )
-
-    # TODO(«ВРЕМЯ и ИНТЕГРАЦИЯ»)
     frame_plans : list[FramePlan]=[]
     fps=cfg.fps
     style=cfg.styles[cfg.timeline[0].style]

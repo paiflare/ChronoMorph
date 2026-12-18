@@ -1,8 +1,4 @@
-"""CLI: один вход во все команды проекта.
-
-ЗОНА «ПЛАТФОРМА» (день 1): реализуйте _cmd_run и _cmd_demo.
-_parser и _cli_path уже готовы.
-"""
+"""CLI: один вход во все команды проекта."""
 
 from __future__ import annotations
 
@@ -100,16 +96,76 @@ def main(argv: list[str] | None = None) -> int:
 
 
 def _cmd_run(args: argparse.Namespace) -> int:
-    # TODO(«ПЛАТФОРМА»)
-    raise NotImplementedError(
-        "Зона «Платформа»: реализуйте _cmd_run (override-флаги + dry-run) — "
-        "см. docs/tasks/day1.md."
+    cfg = load_config(args.config)
+    cfg = with_overrides(
+        cfg,
+        backend=args.backend,
+        input=_cli_path(args.input),
+        output=_cli_path(args.output),
+        max_frames=args.max_frames,
+        resolution=args.resolution,
+        seed=args.seed,
     )
+
+    if args.dry_run:
+        from . import io_video, schedule
+
+        clip = io_video.load_video(
+            cfg.input,
+            fps=cfg.fps,
+            resolution=cfg.resolution,
+            max_frames=cfg.max_frames,
+        )
+        plan = schedule.build_plan(clip.n_frames, cfg)
+        print(f"config: {cfg.source_config}")
+        print(f"backend: {cfg.backend}")
+        print(f"input: {cfg.input}")
+        print(f"output: {cfg.output}")
+        print(
+            f"frames: {clip.n_frames} "
+            f"({clip.width}x{clip.height}, {clip.fps:g} fps)"
+        )
+        print("timeline:")
+        for point in cfg.timeline:
+            print(f"  {point.t:g}s -> {point.style}")
+        print("plan:")
+        for frame in plan[:8]:
+            extra = ""
+            if frame.prompt_b:
+                extra = f" -> {frame.prompt_b[:32]} s={frame.s:.2f}"
+            print(f"  #{frame.index} t={frame.time:.3f}s {frame.prompt[:40]}{extra}")
+        if len(plan) > 8:
+            print(f"  ... ({len(plan)} frames)")
+        return 0
+
+    run_pipeline(cfg)
+    return 0
 
 
 def _cmd_demo(args: argparse.Namespace) -> int:
-    # TODO(«ПЛАТФОРМА»)
-    raise NotImplementedError(
-        "Зона «Платформа»: реализуйте _cmd_demo (mock-прогон) — "
-        "см. docs/tasks/day1.md."
+    from . import io_video
+
+    clip_path = Path(DEFAULT_CLIP)
+    if not clip_path.is_absolute():
+        clip_path = PROJECT_ROOT / clip_path
+    io_video.make_test_clip(
+        clip_path,
+        seconds=args.seconds,
+        fps=8.0,
+        size=args.resolution,
     )
+
+    cfg = load_config(PROJECT_ROOT / "configs" / "day1.yaml")
+    output = _cli_path(args.output)
+    if output is None:
+        output = Path(args.output).resolve()
+    cfg = with_overrides(
+        cfg,
+        backend="mock",
+        input=clip_path,
+        output=output,
+        max_frames=args.frames,
+        resolution=args.resolution,
+    )
+    run_pipeline(cfg)
+    return 0
