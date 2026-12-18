@@ -1,12 +1,10 @@
-"""CPU-бэкенд без нейросетей.
-
-ЗОНА «РЕНДЕР и МЕТРИКА» (день 1). Реализуйте render и _stylize по
-docs/tasks/day1.md: детерминированная стилизация, зависящая от промпта.
+"""CPU-бэкенд без нейросетей. Детерминированная стилизация, зависящая от промпта.
 """
 
 from __future__ import annotations
 
 import time
+import hashlib
 
 import numpy as np
 
@@ -22,23 +20,47 @@ class MockRenderer:
         self.cfg = cfg
 
     def render(
-        self,
-        clip: Clip,
-        plan: list[FramePlan],
-        cfg: AppConfig,
-        progress: Progress | None = None,
-        control_maps: list[np.ndarray] | None = None,
+            self,
+            clip: Clip,
+            plan: list[FramePlan],
+            cfg: AppConfig,
+            progress: Progress | None = None,
+            control_maps: list[np.ndarray] | None = None,
     ) -> list[np.ndarray]:
-        # TODO(«РЕНДЕР и МЕТРИКА»)
-        raise NotImplementedError(
-            "Зона «Рендер и метрика»: реализуйте MockRenderer.render — "
-            "см. docs/tasks/day1.md."
-        )
+        # Проверка соответствия количества кадров и количество планов для изменения кадров
+        if (len(plan) != clip.n_frames):
+            raise ValueError("Количество кадров не совпадает с длиной плана")
+        results: list[np.ndarray] = []
+        start = time.perf_counter()
+        # обработка каждого кадра
+        for idx, (frame, frame_plan) in enumerate(zip(clip.frames, plan)):
+            styled_frame = self._stylize(frame, frame_plan.prompt)
+            results.append(styled_frame)
+            # Вывод прогресса при передаче соответствующей функции
+            if progress is not None:
+                elapsed = time.perf_counter() - start
+                progress(idx, clip.n_frames, elapsed)
+        return results
 
     @staticmethod
     def _stylize(frame: np.ndarray, prompt: str) -> np.ndarray:
-        # TODO(«РЕНДЕР и МЕТРИКА»)
-        raise NotImplementedError(
-            "Зона «Рендер и метрика»: реализуйте MockRenderer._stylize — "
-            "см. docs/tasks/day1.md."
-        )
+        POSTERS_STEP = 32
+        USE_POSTERISE = True
+        USE_COLOR_CORRECTION = True
+        bytes_prompt = prompt.encode("utf-8")
+        hash_promt = hashlib.sha256(bytes_prompt)
+        bytes_hash = hash_promt.digest()
+        bytes_RGB_list = bytes_hash[:3]
+        bytes_RGB = np.frombuffer(bytes_RGB_list, np.uint8)
+        bytes_RGB = bytes_RGB.astype(np.float32)
+        rgb_factors = 0.8 + (bytes_RGB / 255) * 0.4
+        image = frame.astype(np.float32)
+        if USE_COLOR_CORRECTION:
+            corrected_image = np.clip(image * rgb_factors, 0, 255)
+        else:
+            corrected_image = image
+        if USE_POSTERISE:
+            corrected_image = (corrected_image // POSTERS_STEP) * POSTERS_STEP
+            corrected_image = np.clip(corrected_image, 0, 255)
+        stylized_image = corrected_image.astype(np.uint8)
+        return stylized_image

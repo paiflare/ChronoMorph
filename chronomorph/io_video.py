@@ -1,8 +1,4 @@
-"""Чтение и запись видео. Единственное место, где живёт ffmpeg.
-
-ЗОНА «ВИДЕО» (день 1). Реализуйте load_video и save_video по
-docs/tasks/day1.md. make_test_clip и _frame_filter уже готовы — их не трогаем.
-"""
+"""Чтение и запись видео. Единственное место, где живёт ffmpeg."""
 
 from __future__ import annotations
 
@@ -40,10 +36,27 @@ def load_video(
     if max_frames < 1:
         raise ValueError("max_frames должен быть >= 1")
 
-    # TODO(«ВИДЕО»)
-    raise NotImplementedError(
-        "Зона «Видео»: реализуйте load_video — см. docs/tasks/day1.md."
-    )
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        tmp_path = Path(tmp_dir)
+        out_patern = tmp_path / "frame_%04d.png"
+
+        args = ["-ss", str(start)]
+        if duration is not None:
+            args.extend(["-t", str(duration)])
+        args.extend(["-i", str(path), "-vf", _frame_filter(resolution, fps), "-frames:v", str(max_frames), str(out_patern)])
+
+        ffmpeg.run(args)
+
+        frame_files = sorted(tmp_path.glob("frame_*.png"))
+        frames = []
+        for f in frame_files:
+            with Image.open(f) as img:
+                frames.append(np.array(img.convert("RGB"), dtype = np.uint8))
+
+    if not frames:
+        raise RuntimeError("Не удалось извлечь ни одного кадра")
+    
+    return Clip(frames, fps, path)
 
 
 def save_video(
@@ -59,10 +72,22 @@ def save_video(
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
 
-    # TODO(«ВИДЕО»)
-    raise NotImplementedError(
-        "Зона «Видео»: реализуйте save_video — см. docs/tasks/day1.md."
-    )
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        tmp_path = Path(tmp_dir)
+
+        for i, frame in enumerate(frames):
+            Image.fromarray(frame).save(tmp_path / f"frame_{i:04d}.png")
+
+        args = ["-framerate", str(fps), "-i", str(tmp_path / "frame_%04d.png")]
+
+        if audio_source is not None:
+            args.extend(["-i", str(audio_source), "-map", "0:v:0", "-map", "1:a:0?", "-c:a", "aac", "-shortest"])
+
+        args.extend(["-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p", str(path)])
+
+        ffmpeg.run(args)
+    
+    return path
 
 
 def make_test_clip(

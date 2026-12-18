@@ -1,6 +1,4 @@
 """Расписание стиля по времени.
-
-ЗОНА «ВРЕМЯ и ИНТЕГРАЦИЯ» (день 1): build_plan для одного стиля.
 """
 
 from __future__ import annotations
@@ -26,8 +24,18 @@ def build_plan(n_frames: int, cfg: AppConfig) -> list[FramePlan]:
             "Переходы между стилями появятся в день 4. "
             "Сейчас в timeline должен быть один стиль."
         )
+    frame_plans : list[FramePlan]=[]
+    fps=cfg.fps
+    style=cfg.styles[cfg.timeline[0].style]
 
-    # TODO(«ВРЕМЯ и ИНТЕГРАЦИЯ»)
-    raise NotImplementedError(
-        "Зона «Время и интеграция»: реализуйте build_plan — см. docs/tasks/day1.md."
-    )
+    for i in range(n_frames):
+        frame=FramePlan(
+            index=i,
+            time=i/fps,
+            prompt=style.prompt,
+            negative=style.negative
+        )
+        frame_plans.append(frame)
+    
+    return frame_plans
+
