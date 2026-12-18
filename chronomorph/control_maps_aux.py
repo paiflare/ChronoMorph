@@ -8,7 +8,10 @@
   pip install controlnet-aux.
 """
 
+
 from __future__ import annotations
+
+from PIL import Image
 
 import numpy as np
 
@@ -32,8 +35,26 @@ def extract_aux_maps(
       привести к np.uint8 H×W×3;
     - вернуть список длиной clip.n_frames.
     """
-    # TODO(«КАРТЫ КОНТРОЛЯ: depth и pose»)
-    raise NotImplementedError(
-        "Зона «карты контроля (depth/pose)»: реализуйте extract_aux_maps — "
-        "см. docs/tasks/day2.md."
-    )
+    try:
+        from controlnet_aux import MidasDetector, OpenposeDetector
+    except ImportError:
+        raise RuntimeError("Установите: pip install controlnet-aux")
+
+    if(kind=="depth"):
+        detector=MidasDetector.from_pretrained("lllyasviel/Annotators")
+    elif(kind=="pose"):
+        detector = OpenposeDetector.from_pretrained("lllyasviel/Annotators")
+    else:
+      raise ValueError("Неизвестный kind")
+    res: list[np.ndarray]=[]
+    for image in clip.frames:
+        frame=Image.fromarray(image)
+        if(resolution is not None):
+            frame=frame.resize((resolution,resolution))
+        
+        result=detector(frame)
+        result=result.resize(frame.size)
+        arr=np.asarray(result.convert("RGB"),dtype=np.uint8)
+
+        res.append(arr)
+    return res
