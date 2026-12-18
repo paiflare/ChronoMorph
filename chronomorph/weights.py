@@ -19,6 +19,11 @@ SETS: dict[str, dict] = {
             "feature_extractor/*",
         ],
     },
+    # ControlNet (день 2). Модели ~700 МБ - 1.4 ГБ каждая.
+    "controlnet-depth": {"repo_id": "lllyasviel/control_v11f1p_sd15_depth"},
+    "controlnet-softedge": {"repo_id": "lllyasviel/control_v11p_sd15_softedge"},
+    "controlnet-canny": {"repo_id": "lllyasviel/control_v11p_sd15_canny"},
+    "controlnet-pose": {"repo_id": "lllyasviel/control_v11p_sd15_openpose"},
 }
 
 

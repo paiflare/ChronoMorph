@@ -88,3 +88,15 @@ class SD15Renderer:
             if progress is not None:
                 progress(index, len(plan), time.time() - started)
         return frames
+
+
+# TODO(«РЕНДЕР: ControlNet»)
+# Когда cfg.controlnet.enabled:
+# 1) в _load() импортируйте ControlNetModel и
+#    StableDiffusionControlNetImg2ImgPipeline из diffusers;
+# 2) загрузите ControlNetModel по cfg.controlnet.kind и соберите
+#    StableDiffusionControlNetImg2ImgPipeline(..., controlnet=...);
+# 3) в render() передайте control_image и
+#    controlnet_conditioning_scale=cfg.controlnet.weight.
+# Карты контроля уже приходят в render(..., control_maps=...).
+# Подсказки и названия чекпойнтов — в docs/tasks/day2.md.
