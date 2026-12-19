@@ -6,11 +6,12 @@ torch/diffusers импортируются лениво, чтобы CPU-тест
 from __future__ import annotations
 
 import time
+from pathlib import Path
 
 import numpy as np
 from PIL import Image
 
-from ..config import AppConfig
+from ..config import AppConfig, PROJECT_ROOT
 from ..types import Clip, FramePlan
 from .base import Progress
 
