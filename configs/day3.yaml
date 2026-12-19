@@ -1,0 +1,21 @@
+# День 3: стиль. LoRA задаёт манеру; ControlNet уже включён.
+extends: base.yaml
+
+input: data/clips/demo.mp4
+output: outputs/day3/demo.mp4
+max_frames: 40
+
+controlnet:
+  enabled: true
+  kind: softedge
+  weight: 0.5
+
+lora:
+  enabled: true
+  adapters:
+    arcane: data/styles/arcane/arcane_offset.safetensors
+    gta: data/styles/gta/gta5_artwork.safetensors
+    pixel: data/styles/pixel/8bitdiffuser.safetensors
+
+timeline:
+  - {t: 0.0, style: arcane}

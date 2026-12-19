@@ -115,13 +115,11 @@ class SD15Renderer:
                 progress(index, len(plan), time.time() - started)
         return frames
 
-# TODO(«РЕНДЕР: ControlNet»)
-# Когда cfg.controlnet.enabled:
-# 1) в _load() импортируйте ControlNetModel и
-#    StableDiffusionControlNetImg2ImgPipeline из diffusers;
-# 2) загрузите ControlNetModel по cfg.controlnet.kind и соберите
-#    StableDiffusionControlNetImg2ImgPipeline(..., controlnet=...);
-# 3) в render() передайте control_image и
-#    controlnet_conditioning_scale=cfg.controlnet.weight.
-# Карты контроля уже приходят в render(..., control_maps=...).
-# Подсказки и названия чекпойнтов — в docs/tasks/day2.md.
+# TODO(«РЕНДЕР: LoRA»)
+# Если cfg.lora.enabled:
+# 1) в _load() после сборки pipe загрузите адаптеры из cfg.lora.adapters:
+#    pipe.load_lora_weights(path, adapter_name=name);
+# 2) в render() перед вызовом pipe примените веса из lora.frame_loras(...):
+#    names = list(weights); pipe.set_adapters(names, [weights[n] for n in names]).
+# Ленивые импорты уже есть; не сломайте путь дня 1–2 без LoRA.
+# Подсказки — в docs/tasks/day3.md.
