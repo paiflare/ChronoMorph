@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+
 from PIL import Image
 
 
@@ -32,10 +33,37 @@ def load_dataset(data_dir: Path, resolution: int) -> list[tuple[Image.Image, str
          поднимите RuntimeError.
     """
     # TODO(«ОБУЧЕНИЕ LoRA: датасет»)
-    raise NotImplementedError(
-        "Зона «обучение LoRA — датасет»: реализуйте load_dataset — "
-        "см. docs/tasks/day3.md."
-    )
+
+    images_dir=data_dir / "images"
+    captions_dir=data_dir / "captions"
+    if(not images_dir.exists()):
+       raise FileNotFoundError()
+
+    res:list[tuple[Image.Image,str]]=[]
+
+    for path in sorted(images_dir.iterdir()):
+       if not path.is_file():
+         continue
+                   
+       if(path.suffix.lower() not in {".png", ".jpg", ".jpeg", ".webp"}):
+          continue
+       path_f=captions_dir/f"{path.stem}.txt"
+       if(path_f.is_file()):
+          captions=path_f.read_text(encoding="utf-8").strip()
+       else:
+          captions="sks style"
+       image=Image.open(path).convert("RGB")
+       image=image.resize(    
+          (resolution, resolution),
+          Image.Resampling.BILINEAR)
+       res.append((image,captions))
+
+    if not res:
+      raise RuntimeError("В датасете нет изображений")
+    
+    return res
+      
+
 
 
 def precompute_conditioning(dataset, model_id: str, resolution: int, device, dtype):
@@ -44,18 +72,8 @@ def precompute_conditioning(dataset, model_id: str, resolution: int, device, dty
     Возвращает три значения: (latents, text_embeds, scheduler).
 
     Подсказки по шагам:
-      1. Лениво импортируйте:
-         torch, AutoencoderKL, DDPMScheduler из diffusers,
-         CLIPTextModel, CLIPTokenizer из transformers.
       2. Загрузите:
-         tokenizer = CLIPTokenizer.from_pretrained(model_id, subfolder="tokenizer")
-         text_encoder = CLIPTextModel.from_pretrained(
-             model_id, subfolder="text_encoder", torch_dtype=dtype
-         ).to(device).eval()
-         vae = AutoencoderKL.from_pretrained(
-             model_id, subfolder="vae", torch_dtype=dtype
-         ).to(device).eval()
-         scheduler = DDPMScheduler.from_pretrained(model_id, subfolder="scheduler")
+         
       3. Внутри torch.no_grad() пройдите по dataset:
          - картинку переведите в float32 тензор (1, 3, resolution, resolution)
            в диапазоне [-1, 1], затем на device/dtype;
@@ -73,7 +91,45 @@ def precompute_conditioning(dataset, model_id: str, resolution: int, device, dty
     VAE отдаёт латенты в своём масштабе, и перед UNet их приводят к рабочему.
     """
     # TODO(«ОБУЧЕНИЕ LoRA: латенты и текст»)
-    raise NotImplementedError(
-        "Зона «обучение LoRA — подготовка»: реализуйте precompute_conditioning — "
-        "см. docs/tasks/day3.md."
-    )
+    import torch
+    from  diffusers import AutoencoderKL, DDPMScheduler
+    from transformers import CLIPTextModel, CLIPTokenizer
+    import numpy as np
+    
+    tokenizer = CLIPTokenizer.from_pretrained(model_id, subfolder="tokenizer")
+    text_encoder = CLIPTextModel.from_pretrained(
+         model_id, subfolder="text_encoder", torch_dtype=dtype
+      ).to(device).eval()
+    vae = AutoencoderKL.from_pretrained(
+         model_id, subfolder="vae", torch_dtype=dtype
+      ).to(device).eval()
+    scheduler = DDPMScheduler.from_pretrained(model_id, subfolder="scheduler")
+
+    latents=[]
+    text_embeds=[]
+    with torch.no_grad():
+        for image,caption in dataset:
+            arr=np.array(image,dtype=np.float32)
+            arr = arr / 127.5 - 1
+         
+            pixel = torch.from_numpy(arr)
+            pixel = pixel.permute(2, 0, 1)
+            pixel = pixel.unsqueeze(0)
+            pixel = pixel.to(device=device, dtype=dtype)
+            
+
+            tokens = tokenizer(
+               caption,
+               padding="max_length",
+               max_length=tokenizer.model_max_length,
+               truncation=True,
+               return_tensors="pt"
+            ).input_ids.to(device)
+        
+            emb = text_encoder(tokens)[0]
+            text_embeds.append(emb.cpu())
+
+            latent = vae.encode(pixel).latent_dist.sample() * 0.18215
+            latents.append(latent.cpu())
+
+    return latents, text_embeds, scheduler
