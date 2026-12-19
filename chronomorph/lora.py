@@ -7,18 +7,26 @@ from .types import FramePlan
 
 
 def frame_loras(frame_plan: FramePlan, cfg: AppConfig) -> dict[str, float]:
-    """Вернуть веса LoRA-адаптеров для кадра.
+   """Вернуть веса LoRA-адаптеров для кадра."""
 
-    Шаги:
-      1. Если cfg.lora.enabled == False — вернуть {}.
-      2. Если в frame_plan.loras уже заданы веса — вернуть словарь
-         {str(name): float(weight)} только для весов > 0.
-      3. Иначе найти стиль из cfg.styles, у которого style.prompt совпадает
-         с frame_plan.prompt и имя стиля есть в cfg.lora.adapters;
-         вернуть {name: 1.0}.
-      4. Если ничего не найдено — вернуть {}.
-    """
-    # TODO(«СТИЛЬ»)
-    raise NotImplementedError(
+   # TODO(«СТИЛЬ»)
+   if not cfg.lora.enabled:
+      return {}
+   
+   if frame_plan.loras:
+      result: dict[str, float] = {}
+      for name, weight in frame_plan.loras.items():
+         if weight > 0:
+            result[name] = weight
+      return result
+
+   
+   for name, style in cfg.styles.items():
+      if (style.prompt == frame_plan.prompt) and (name in cfg.lora.adapters):
+         return {name: 1.0}
+
+   return {}
+   
+   raise NotImplementedError(
         "Зона «стиль»: реализуйте frame_loras — см. docs/tasks/day3.md."
-    )
+   )
