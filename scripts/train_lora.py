@@ -35,7 +35,7 @@ if str(ROOT) not in sys.path:
 
 from scripts.train_lora_data import load_dataset, precompute_conditioning
 from scripts.train_lora_loop import configure_lora, save_lora, train_steps
-
+from scripts.train_lora_logger import TrainingLogger
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
@@ -51,6 +51,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--lr", type=float, default=1e-4)
     parser.add_argument("--resolution", type=int, default=512)
     parser.add_argument("--batch-size", type=int, default=1)
+    parser.add_argument("--window-size", type=int, default=50,help="	Размер окна скользящего среднего")
     return parser
 
 
@@ -73,7 +74,7 @@ def main(argv: list[str] | None = None) -> None:
         raise SystemExit("Нужен пакет accelerate: pip install -r requirements.txt") from exc
 
     device = "cuda" if torch.cuda.is_available() else "cpu"
-    dtype = torch.float16 if device == "cuda" else torch.float32
+    dtype = torch.float32
 
     data_dir = Path(args.data_dir)
     output_dir = Path(args.output_dir)
@@ -102,6 +103,7 @@ def main(argv: list[str] | None = None) -> None:
     )
     accelerator = Accelerator()
     unet, optimizer = accelerator.prepare(unet, optimizer)
+    logger = TrainingLogger(args.window_size)
     unet.train()
 
     # Шаг 5: цикл обучения.
@@ -115,10 +117,14 @@ def main(argv: list[str] | None = None) -> None:
         args,
         device,
         dtype,
+        logger
     )
 
     # Шаг 6: сохраняем только LoRA-часть.
     save_lora(accelerator.unwrap_model(unet), output_dir)
+    logger.save_csv(output_dir)
+    logger.plot_loss(output_dir)
+    logger.print_summary()
 
 
 if __name__ == "__main__":
