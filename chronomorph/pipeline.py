@@ -39,6 +39,11 @@ def run(cfg: AppConfig) -> Path:
         audio_source=clip.source_path if cfg.postprocess.audio else None,
     )
 
+    io_video.save_scrinshots(
+        frames,
+        cfg.output,
+    )
+
     payload = {
         "input": str(cfg.input),
         "output": str(cfg.output),

@@ -90,6 +90,28 @@ def save_video(
     return path
 
 
+def save_scrinshots(
+    frames: list[np.ndarray],
+    path: str | Path,
+) -> Path:
+    """Взять 5 кадров для метрики"""
+    if not frames:
+        raise ValueError("Нечего сохранять: список кадров пуст")
+
+    path = Path(path)
+    path = path.with_name(f"{path.stem}{'_screenshots'}.jpg")
+    path.parent.mkdir(parents=True, exist_ok=True)
+
+    count = min(5, len(frames))
+    indices = np.linspace(0, len(frames) - 1, count, dtype=int)
+    selected_frames = [frames[i] for i in indices]
+
+    result = np.hstack(selected_frames)
+    Image.fromarray(result).save(path)
+    
+    return path
+
+
 def make_test_clip(
     path: str | Path,
     seconds: float = 3.0,

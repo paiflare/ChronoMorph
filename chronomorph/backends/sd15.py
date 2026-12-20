@@ -6,11 +6,13 @@ torch/diffusers импортируются лениво, чтобы CPU-тест
 from __future__ import annotations
 
 import time
+from pathlib import Path
 
 import numpy as np
 from PIL import Image
 
-from ..config import AppConfig
+from .. import lora
+from ..config import AppConfig, PROJECT_ROOT
 from ..types import Clip, FramePlan
 from .base import Progress
 
@@ -61,6 +63,16 @@ class SD15Renderer:
                 safety_checker=None,
                 requires_safety_checker=False,
             )
+        if self.cfg.lora.enabled:
+            for name, raw_path in self.cfg.lora.adapters.items():
+                path = Path(raw_path)
+                if not path.is_absolute() and not path.exists():
+                    candidate = PROJECT_ROOT / path
+                    if candidate.exists():
+                        path = candidate
+                if not path.exists():
+                    raise FileNotFoundError(f"Файл LoRA '{name}' не найден: {path}")
+                pipe.load_lora_weights(str(path), adapter_name=name)
 
         if self.cfg.render.low_vram:
             pipe.enable_attention_slicing()
@@ -109,17 +121,15 @@ class SD15Renderer:
                 (cfg.resolution, cfg.resolution))
                 args["control_image"] = control_image
                 args["controlnet_conditioning_scale"] = cfg.controlnet.weight
+
+            weights = lora.frame_loras(frame_plan, cfg)
+            if weights:
+                names = list(weights)
+                self._pipe.set_adapters(names, [weights[name] for name in names])
+
             result = self._pipe(**args).images[0]
             frames.append(np.asarray(result.convert("RGB"), dtype=np.uint8))
             if progress is not None:
                 progress(index, len(plan), time.time() - started)
         return frames
 
-# TODO(«РЕНДЕР: LoRA»)
-# Если cfg.lora.enabled:
-# 1) в _load() после сборки pipe загрузите адаптеры из cfg.lora.adapters:
-#    pipe.load_lora_weights(path, adapter_name=name);
-# 2) в render() перед вызовом pipe примените веса из lora.frame_loras(...):
-#    names = list(weights); pipe.set_adapters(names, [weights[n] for n in names]).
-# Ленивые импорты уже есть; не сломайте путь дня 1–2 без LoRA.
-# Подсказки — в docs/tasks/day3.md.
