@@ -64,3 +64,9 @@ class MockRenderer:
             corrected_image = np.clip(corrected_image, 0, 255)
         stylized_image = corrected_image.astype(np.uint8)
         return stylized_image
+
+
+# TODO(«РЕНДЕР и МЕТРИКА»)
+# Для кадров с prompt_b и 0 < s < 1 mock должен вернуть смесь двух стилизаций
+# (A и B) через morph.blend_frames. Прогресс и проверку длины плана не сломать.
+# См. docs/tasks/day4.md.

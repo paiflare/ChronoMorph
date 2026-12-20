@@ -133,3 +133,9 @@ class SD15Renderer:
                 progress(index, len(plan), time.time() - started)
         return frames
 
+
+
+# TODO(«РЕНДЕР»)
+# Морфинг в SD15Renderer: при prompt_b и 0 < s < 1 отрендерите кадр в стиле A
+# и в стиле B (LoRA должны переключиться на нужный стиль) и смешайте
+# результаты через morph.blend_frames. См. docs/tasks/day4.md.
