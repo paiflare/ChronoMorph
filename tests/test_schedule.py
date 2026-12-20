@@ -20,10 +20,11 @@ def test_single_style_plan(repo_root: Path) -> None:
     assert all(frame.s == 0.0 for frame in plan)
 
 
-def test_multiple_styles_not_implemented(repo_root: Path) -> None:
+def test_multiple_styles_transition(repo_root: Path) -> None:
     cfg = load_config(repo_root / "configs" / "day1.yaml")
     cfg = replace(
         cfg,
+        fps=8.0,
         styles={
             **cfg.styles,
             "cyber": StyleSpec(name="cyber", prompt="neon cyberpunk"),
@@ -33,8 +34,70 @@ def test_multiple_styles_not_implemented(repo_root: Path) -> None:
             TimelinePoint(t=1.0, style="cyber"),
         ],
     )
-    with pytest.raises(NotImplementedError, match="день 4"):
-        build_plan(7, cfg)
+
+    plan = build_plan(9, cfg)
+
+    assert len(plan) == 9
+    assert plan[0].prompt == cfg.styles["anime"].prompt
+    assert plan[0].s == 0.0
+    assert plan[4].prompt == cfg.styles["anime"].prompt
+    assert plan[4].prompt_b == cfg.styles["cyber"].prompt
+    assert plan[4].s == pytest.approx(0.5, abs=0.05)
+    s_values = [frame.s for frame in plan[1:8]]
+    assert all(a <= b + 1e-9 for a, b in zip(s_values, s_values[1:]))
+    assert plan[8].prompt == cfg.styles["cyber"].prompt
+    assert plan[8].prompt_b == ""
+
+
+def test_three_styles_and_edges(repo_root: Path) -> None:
+    cfg = load_config(repo_root / "configs" / "day1.yaml")
+    cfg = replace(
+        cfg,
+        fps=8.0,
+        morph=replace(cfg.morph, easing="linear"),
+        styles={
+            **cfg.styles,
+            "gta": StyleSpec(name="gta", prompt="gtav style"),
+            "arcane": StyleSpec(name="arcane", prompt="arcane style"),
+            "pixel": StyleSpec(name="pixel", prompt="pixel_art"),
+        },
+        timeline=[
+            TimelinePoint(t=0.0, style="gta"),
+            TimelinePoint(t=2.0, style="arcane"),
+            TimelinePoint(t=4.0, style="pixel"),
+        ],
+    )
+
+    plan = build_plan(33, cfg)
+
+    assert plan[0].prompt == "gtav style"
+    assert plan[0].prompt_b == ""
+    assert plan[8].prompt == "gtav style"
+    assert plan[8].prompt_b == "arcane style"
+    assert plan[8].s == pytest.approx(0.5, abs=0.05)
+    assert plan[16].prompt == "arcane style"
+    assert plan[16].prompt_b == "pixel_art"
+    assert plan[16].s == pytest.approx(0.0, abs=1e-6)
+    assert plan[32].prompt == "pixel_art"
+    assert plan[32].prompt_b == ""
+    assert plan[32].s == 0.0
+
+
+def test_linear_easing(repo_root: Path) -> None:
+    cfg = load_config(repo_root / "configs" / "day1.yaml")
+    cfg = replace(
+        cfg,
+        fps=4.0,
+        morph=replace(cfg.morph, easing="linear"),
+        timeline=[
+            TimelinePoint(t=0.0, style="anime"),
+            TimelinePoint(t=2.0, style="arcane"),
+        ],
+    )
+
+    plan = build_plan(9, cfg)
+
+    assert plan[2].s == pytest.approx(0.25, abs=0.05)
 
 
 def test_smoothstep_edges() -> None:

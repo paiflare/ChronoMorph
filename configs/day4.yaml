@@ -1,0 +1,27 @@
+# День 4: время. Морфинг стиля по таймлайну gta -> arcane -> pixel.
+extends: base.yaml
+
+input: data/clips/demo.mp4
+output: outputs/day4/demo.mp4
+max_frames: 40
+
+controlnet:
+  enabled: true
+  kind: softedge
+  weight: 0.5
+
+lora:
+  enabled: true
+  adapters:
+    arcane: data/styles/arcane/arcane_offset.safetensors
+    gta: data/styles/gta/gta5_artwork.safetensors
+    pixel: data/styles/pixel/8bitdiffuser.safetensors
+
+morph:
+  mode: pixel
+  easing: smoothstep
+
+timeline:
+  - {t: 0.0, style: gta}
+  - {t: 2.0, style: arcane}
+  - {t: 4.0, style: pixel}

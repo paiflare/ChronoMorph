@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 from .config import AppConfig
+from .morph import slerp
 from .types import FramePlan
 
 
@@ -38,4 +39,9 @@ def build_plan(n_frames: int, cfg: AppConfig) -> list[FramePlan]:
         frame_plans.append(frame)
     
     return frame_plans
+
+
+# TODO(«ВРЕМЯ и ИНТЕГРАЦИЯ»)
+# Расширьте build_plan на несколько стилей: переходы по timeline, easing,
+# prompt_b/negative_b, корректные края таймлайна. См. docs/tasks/day4.md.
 
