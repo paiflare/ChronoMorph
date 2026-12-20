@@ -11,6 +11,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
+from .. import lora
 from ..config import AppConfig, PROJECT_ROOT
 from ..types import Clip, FramePlan
 from .base import Progress
@@ -121,7 +122,6 @@ class SD15Renderer:
                 args["control_image"] = control_image
                 args["controlnet_conditioning_scale"] = cfg.controlnet.weight
 
-            from .. import lora
             weights = lora.frame_loras(frame_plan, cfg)
             if weights:
                 names = list(weights)

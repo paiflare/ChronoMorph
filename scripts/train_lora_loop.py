@@ -23,8 +23,9 @@ def configure_lora(unet, rank: int) -> None:
     unet.add_adapter(lora_config)
     for name, param in unet.named_parameters():
         param.requires_grad = "lora" in name.lower()
-
-
+        if param.requires_grad:
+            # fp32 master weights только для LoRA: их мало по сравнению с UNet.
+            param.data = param.data.float()
 
 
 def train_steps(
@@ -57,11 +58,11 @@ def train_steps(
         ).long()
         noisy = scheduler.add_noise(clean, noise, timesteps)
         predicted = unet(noisy, timesteps, encoder_hidden_states=embeds).sample
-        loss = F.mse_loss(predicted, noise)
+        loss = F.mse_loss(predicted.float(), noise.float())
         optimizer.zero_grad()
         accelerator.backward(loss)
         optimizer.step()
-        if step+1 % VERBOSE == 0 or step == args.steps-1 or step == 0:
+        if (step+1) % VERBOSE == 0 or step == args.steps-1 or step == 0:
             print(f"step: {step} loss: {loss.item()}")
 
 def save_lora(unet, output_dir: Path) -> None:

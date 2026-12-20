@@ -18,21 +18,7 @@ def load_dataset(data_dir: Path, resolution: int) -> list[tuple[Image.Image, str
     Ожидаемая структура:
       <data_dir>/images/*.png|jpg|jpeg|webp
       <data_dir>/captions/<то же имя>.txt
-
-    Шаги:
-      1. images_dir = data_dir / "images", captions_dir = data_dir / "captions".
-         Если папки с картинками нет — поднимите FileNotFoundError.
-      2. Пройдите по отсортированным файлам images_dir. Берите только
-         расширения .png, .jpg, .jpeg, .webp.
-      3. Для каждого файла найдите капшен captions_dir / f"{path.stem}.txt".
-         Если файла нет — возьмите запасной текст "sks style".
-         Иначе прочитайте текст в utf-8 и сделайте .strip().
-      4. Откройте картинку через Image.open(path).convert("RGB") и приведите
-         к размеру (resolution, resolution) с Image.Resampling.BILINEAR.
-      5. Верните список пар (image, caption). Если картинок не нашлось —
-         поднимите RuntimeError.
     """
-    # TODO(«ОБУЧЕНИЕ LoRA: датасет»)
 
     images_dir=data_dir / "images"
     captions_dir=data_dir / "captions"
@@ -70,27 +56,7 @@ def precompute_conditioning(dataset, model_id: str, resolution: int, device, dty
     """Посчитать латенты картинок и эмбеддинги капшенов заранее.
 
     Возвращает три значения: (latents, text_embeds, scheduler).
-
-    Подсказки по шагам:
-      2. Загрузите:
-         
-      3. Внутри torch.no_grad() пройдите по dataset:
-         - картинку переведите в float32 тензор (1, 3, resolution, resolution)
-           в диапазоне [-1, 1], затем на device/dtype;
-         - latent = vae.encode(pixel).latent_dist.sample() * 0.18215;
-           латент для 512×512 имеет форму (1, 4, 64, 64);
-         - токенизируйте caption:
-           tokenizer(caption, padding="max_length",
-                     max_length=tokenizer.model_max_length,
-                     truncation=True, return_tensors="pt").input_ids.to(device);
-         - text_embedding = text_encoder(tokens)[0] — форма (1, 77, 768);
-         - складывайте latent.cpu() и text_embedding.cpu() в списки.
-      4. Верните (latents, text_embeds, scheduler).
-
-    Зачем 0.18215: это масштаб латентов, принятый в latent diffusion;
-    VAE отдаёт латенты в своём масштабе, и перед UNet их приводят к рабочему.
     """
-    # TODO(«ОБУЧЕНИЕ LoRA: латенты и текст»)
     import torch
     from  diffusers import AutoencoderKL, DDPMScheduler
     from transformers import CLIPTextModel, CLIPTokenizer
@@ -98,11 +64,11 @@ def precompute_conditioning(dataset, model_id: str, resolution: int, device, dty
     
     tokenizer = CLIPTokenizer.from_pretrained(model_id, subfolder="tokenizer")
     text_encoder = CLIPTextModel.from_pretrained(
-         model_id, subfolder="text_encoder", torch_dtype=dtype
-      ).to(device).eval()
+        model_id, subfolder="text_encoder", torch_dtype=torch.float32
+    ).to(device).eval()
     vae = AutoencoderKL.from_pretrained(
-         model_id, subfolder="vae", torch_dtype=dtype
-      ).to(device).eval()
+        model_id, subfolder="vae", torch_dtype=torch.float32
+    ).to(device).eval()
     scheduler = DDPMScheduler.from_pretrained(model_id, subfolder="scheduler")
 
     latents=[]
@@ -115,15 +81,15 @@ def precompute_conditioning(dataset, model_id: str, resolution: int, device, dty
             pixel = torch.from_numpy(arr)
             pixel = pixel.permute(2, 0, 1)
             pixel = pixel.unsqueeze(0)
-            pixel = pixel.to(device=device, dtype=dtype)
+            pixel = pixel.to(device=device, dtype=vae.dtype)
             
 
             tokens = tokenizer(
-               caption,
-               padding="max_length",
-               max_length=tokenizer.model_max_length,
-               truncation=True,
-               return_tensors="pt"
+                caption,
+                padding="max_length",
+                max_length=tokenizer.model_max_length,
+                truncation=True,
+                return_tensors="pt",
             ).input_ids.to(device)
         
             emb = text_encoder(tokens)[0]

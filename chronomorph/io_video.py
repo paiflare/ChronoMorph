@@ -98,14 +98,12 @@ def save_scrinshots(
     if not frames:
         raise ValueError("Нечего сохранять: список кадров пуст")
 
-    if len(frames) < 5:
-        raise ValueError("Кадров меньше чем 5")
-
     path = Path(path)
     path = path.with_name(f"{path.stem}{'_screenshots'}.jpg")
     path.parent.mkdir(parents=True, exist_ok=True)
 
-    indices = np.linspace(0, len(frames) - 1, 5, dtype=int)
+    count = min(5, len(frames))
+    indices = np.linspace(0, len(frames) - 1, count, dtype=int)
     selected_frames = [frames[i] for i in indices]
 
     result = np.hstack(selected_frames)
