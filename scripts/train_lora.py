@@ -34,8 +34,8 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from scripts.train_lora_data import load_dataset, precompute_conditioning
-from scripts.train_lora_loop import configure_lora, save_lora, train_steps
-
+from scripts.train_lora_loop import configure_lora, save_lora, train_steps, load_lora
+from scripts.train_lora_logger import TrainingLogger
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
@@ -43,6 +43,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--data-dir", default="data/styles/style_x")
     parser.add_argument("--output-dir", default="outputs/lora/style_x")
+    parser.add_argument("--resume-lora",type=Path,default=None,help="Путь к ранее обученным весам LoRA для дообучения")
     parser.add_argument(
         "--model-id", default="stable-diffusion-v1-5/stable-diffusion-v1-5"
     )
@@ -51,6 +52,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--lr", type=float, default=1e-4)
     parser.add_argument("--resolution", type=int, default=512)
     parser.add_argument("--batch-size", type=int, default=1)
+    parser.add_argument("--window-size", type=int, default=50,help="	Размер окна скользящего среднего")
     return parser
 
 
@@ -66,14 +68,13 @@ def main(argv: list[str] | None = None) -> None:
             "Установите: bash scripts/install_torch.sh && "
             "pip install -r requirements.txt"
         ) from exc
-
     try:
         from accelerate import Accelerator
     except ImportError as exc:  # noqa: BLE001
         raise SystemExit("Нужен пакет accelerate: pip install -r requirements.txt") from exc
 
     device = "cuda" if torch.cuda.is_available() else "cpu"
-    dtype = torch.float16 if device == "cuda" else torch.float32
+    dtype = torch.float32
 
     data_dir = Path(args.data_dir)
     output_dir = Path(args.output_dir)
@@ -95,13 +96,19 @@ def main(argv: list[str] | None = None) -> None:
     unet = StableDiffusionPipeline.from_pretrained(
         args.model_id, torch_dtype=dtype
     ).unet
-    configure_lora(unet, args.rank)
+    if args.resume_lora:
+        print("Режим дообучения")
+        print(f"Веса Lora {args.resume_lora}")
+        load_lora(unet, args.resume_lora, args.rank)
+    else:
+        configure_lora(unet, args.rank)
 
     optimizer = torch.optim.AdamW(
         [p for p in unet.parameters() if p.requires_grad], lr=args.lr
     )
     accelerator = Accelerator()
     unet, optimizer = accelerator.prepare(unet, optimizer)
+    logger = TrainingLogger(args.window_size)
     unet.train()
 
     # Шаг 5: цикл обучения.
@@ -115,10 +122,14 @@ def main(argv: list[str] | None = None) -> None:
         args,
         device,
         dtype,
+        logger
     )
 
     # Шаг 6: сохраняем только LoRA-часть.
     save_lora(accelerator.unwrap_model(unet), output_dir)
+    logger.save_csv(output_dir)
+    logger.plot_loss(output_dir)
+    logger.print_summary()
 
 
 if __name__ == "__main__":
