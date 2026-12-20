@@ -34,7 +34,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from scripts.train_lora_data import load_dataset, precompute_conditioning
-from scripts.train_lora_loop import configure_lora, save_lora, train_steps
+from scripts.train_lora_loop import configure_lora, save_lora, train_steps, load_lora
 from scripts.train_lora_logger import TrainingLogger
 
 def build_parser() -> argparse.ArgumentParser:
@@ -43,6 +43,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--data-dir", default="data/styles/style_x")
     parser.add_argument("--output-dir", default="outputs/lora/style_x")
+    parser.add_argument("--resume-lora",type=Path,default=None,help="Путь к ранее обученным весам LoRA для дообучения")
     parser.add_argument(
         "--model-id", default="stable-diffusion-v1-5/stable-diffusion-v1-5"
     )
@@ -67,7 +68,6 @@ def main(argv: list[str] | None = None) -> None:
             "Установите: bash scripts/install_torch.sh && "
             "pip install -r requirements.txt"
         ) from exc
-
     try:
         from accelerate import Accelerator
     except ImportError as exc:  # noqa: BLE001
@@ -96,7 +96,12 @@ def main(argv: list[str] | None = None) -> None:
     unet = StableDiffusionPipeline.from_pretrained(
         args.model_id, torch_dtype=dtype
     ).unet
-    configure_lora(unet, args.rank)
+    if args.resume_lora:
+        print("Режим дообучения")
+        print(f"Веса Lora {args.resume_lora}")
+        load_lora(unet, args.resume_lora, args.rank)
+    else:
+        configure_lora(unet, args.rank)
 
     optimizer = torch.optim.AdamW(
         [p for p in unet.parameters() if p.requires_grad], lr=args.lr
