@@ -67,6 +67,7 @@ class MockRenderer:
 
 
 # TODO(«РЕНДЕР и МЕТРИКА»)
-# Для кадров с prompt_b и 0 < s < 1 mock должен вернуть смесь двух стилизаций
-# (A и B) через morph.blend_frames. Прогресс и проверку длины плана не сломать.
-# См. docs/tasks/day4.md.
+# Переход в mock: при prompt_b и 0 < s < 1 смешайте две стилизации этого кадра
+# с учётом cfg.morph.transition (crossfade / wipe / radial).
+# Для lora-режима mock остаётся пиксельным фолбэком.
+# Прогресс и проверку длины плана не сломать. См. docs/tasks/day4.md.

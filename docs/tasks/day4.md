@@ -1,9 +1,8 @@
 # Задание дня 4
 
 > **Цель:** плавно менять стиль во времени. Между ключевыми точками таймлайна
-> (`gta → arcane → pixel`) считаем `s(t) ∈ [0, 1]`, рендерим два стиля и
-> смешиваем кадры. Плюс отдельно разбираемся со сферической интерполяцией
-> векторов.
+> (`gta → arcane → pixel`) считаем `s(t) ∈ [0, 1]`, смешиваем стили несколькими
+> способами (пиксели, LoRA-веса, маски) и сравниваем результат.
 
 ## Что уже готово
 
@@ -14,147 +13,198 @@
 
 | Файл | Что внутри |
 |---|---|
-| `chronomorph/morph.py` | `blend_frames` и `slerp` — смешивание кадров и векторная интерполяция |
-| `chronomorph/schedule.py` | `build_plan` с переходами и easing (реэкспортирует `slerp`) |
+| `chronomorph/morph.py` | `blend_frames`, `slerp`, `blend_weights`, `make_transition_mask` |
+| `chronomorph/schedule.py` | easing-функции, `build_plan` с переходами и LoRA-режимом |
+| `chronomorph/cli.py` | флаги `--morph-mode`, `--easing`, `--transition` |
 | `chronomorph/backends/mock.py` | переход в mock-рендерере |
-| `chronomorph/backends/sd15.py` | два прохода рендера и смешивание |
-| `configs/day4.yaml` | таймлайн gta→arcane→pixel, `morph.mode: pixel` |
-| `tests/test_morph.py` | тесты blend/slerp/mock-перехода (красные) |
-| `tests/test_schedule.py` | тесты плана и переходов (часть красная) |
+| `chronomorph/backends/sd15.py` | режимы `pixel` / `lora`, маски, два прохода |
+| `scripts/morph_preview.py` | таблица таймлайна и `s(t)` для отладки |
+| `configs/day4.yaml` | таймлайн gta→arcane→pixel, режимы morph |
+| `tests/test_morph.py`, `tests/test_schedule.py` | тесты (часть красная) |
 | `docs/reports/day4.md` | отчёт наблюдателя |
 
 `types.py`, `config.py`, `pipeline.py`, `generate.py` — **только читать**.
 `FramePlan` уже содержит нужные поля: `s`, `prompt`, `negative`, `prompt_b`,
 `negative_b`, `loras`.
 
-## Зона 1 — «Математика и время» (`chronomorph/morph.py`, `chronomorph/schedule.py`)
+## Зона 1 — «Математика морфинга» (`chronomorph/morph.py`)
 
-### 1.1 `slerp(a, b, t)` — `chronomorph/morph.py`
+### 1.1 `slerp(a, b, t)`
 
-Сферическая интерполяция двух векторов. Требования:
+Сферическая интерполяция векторов:
 
-- вернуть вектор той же формы;
-- при `t <= 0` вернуть `a`, при `t >= 1` — `b`;
-- для обычных векторов сохранять длину (смотри тест на единичных векторах);
-- корректно обработать вырожденные случаи: нулевой вектор, почти
-  коллинеарные векторы, противоположные векторы — без деления на ноль и без
-  `NaN`;
-- входные массивы не портить.
+- вернуть вектор той же формы; `t <= 0` → `a`, `t >= 1` → `b`;
+- на единичных векторах сохранять длину;
+- без `NaN` на нулевых, почти коллинеарных и противоположных векторах;
+- не портить входы.
 
-### 1.2 `build_plan(n_frames, cfg)` — `chronomorph/schedule.py`
+Вывод формулы — в `docs/theory/04_morph.md`.
 
-Сейчас `build_plan` умеет только один стиль. Нужно расширить его на несколько
-точек `cfg.timeline`.
+### 1.2 `blend_frames(a, b, s, mask=None)`
 
-Поведение:
+Смешивание двух `uint8`-кадров одинаковой формы:
 
-- время кадра — `i / cfg.fps` (нумерация с нуля);
-- если в `timeline` одна точка — поведение как в дне 1;
-- если точек несколько:
-  - до первой точки и после последней: кадр в одном стиле, `s = 0`,
-    `prompt_b` и `negative_b` пустые;
-  - между соседними точками A и B: доля `u ∈ [0, 1]` от времени, затем
-    `s = easing(u)` по `cfg.morph.easing` (`linear` / `smoothstep`);
-  - `prompt` / `negative` — стиль A, `prompt_b` / `negative_b` — стиль B;
-  - на самой точке таймлайна кадр относится к начинающемуся отрезку;
-- старую заглушку с `NotImplementedError` про «переходы в день 4» нужно убрать;
-- не сломать полностью `test_single_style_plan`.
+- без маски — равномерная смесь по `s`; границы `s <= 0` / `s >= 1`
+  возвращают копии (не те же объекты);
+- с маской `mask` (2D `H×W`, значения `0..1`) — попиксельная смесь, где
+  `0` — кадр A, `1` — кадр B; `s` при этом не используется как скаляр;
+- разные формы кадров или маски — `ValueError`;
+- результат `uint8`, без переполнения, округление и обрезка `0..255`;
+- исходные массивы не менять.
 
-Проверка:
+### 1.3 `blend_weights(a, b, s)`
 
-```bash
-pytest -q tests/test_schedule.py
-```
+Смешивание словарей весов LoRA-адаптеров:
 
-## Зона 2 — «Mock и переходы» (`chronomorph/backends/mock.py`)
+- ключи могут пересекаться;
+- итоговый вес = `(1 − s)·a[key] + s·b[key]` (отсутствующий ключ = 0);
+- `s` зажать в `[0, 1]`;
+- в результат не включать нулевые/отрицательные веса;
+- вернуть новый словарь `dict[str, float]`.
 
-### 2.1 `morph.blend_frames(a, b, s)`
+Проверка: `pytest -q tests/test_morph.py -k "blend or slerp"`.
 
-Линейное смешивание двух кадров `uint8`:
+### 1.4 `make_transition_mask(height, width, s, transition="wipe", softness=0.15)`
 
-- проверить, что формы кадров совпадают, иначе `ValueError`;
-- `s <= 0` → копия `a`, `s >= 1` → копия `b` (важно не вернуть тот же объект,
-  если его потом изменят);
-- в середине — взвешенная смесь без переполнения `uint8`, с округлением и
-  обрезкой в `0..255`;
-- результат — `uint8`, той же формы;
-- не портить исходные массивы.
+Маска перехода `H×W`, `float32`, значения `0..1`:
 
-Проверка: `pytest -q tests/test_morph.py -k "blend"`.
+- `transition="wipe"` — фронт идёт слева направо: при `s=0` вся маска `0`,
+  при `s=1` вся `1`; `softness` задаёт ширину размытия фронта;
+- `transition="radial"` — фронт расходится от центра к краям (расстояние
+  нормировано так, что центр = 0, углы = 1);
+- неизвестный `transition` — `ValueError`;
+- `s` вне `[0,1]` — зажать;
+- не допускать деления на ноль при `softness=0`.
 
-### 2.2 Переход в `MockRenderer.render`
+Проверка: `pytest -q tests/test_morph.py -k "mask"`.
 
-Сейчас mock умеет только один стиль. Если у кадра:
+## Зона 2 — «Таймлайн, easing и CLI» (`chronomorph/schedule.py`, `chronomorph/cli.py`)
 
-- `frame_plan.prompt_b` не пустой;
-- `0 < frame_plan.s < 1`;
+### 2.1 Функции easing в `schedule.py`
 
-то кадр должен быть смесью **двух** стилизаций этого же кадра: для
-`frame_plan.prompt` и для `frame_plan.prompt_b`, с весом `frame_plan.s`.
-Используй `morph.blend_frames`.
+Кроме готовых `ease_linear` и `ease_smoothstep`, реализовать:
 
-Остальное не ломать: проверка длины плана, детерминированность `_stylize`,
-вызов `progress` для каждого кадра.
+- `ease_in_cubic(x)`;
+- `ease_out_cubic(x)`;
+- `ease_in_out_cubic(x)`;
+- `ease_cosine(x)`.
 
-Проверка: `pytest -q tests/test_morph.py -k "mock"`.
+Все функции: зажимают `x` в `[0,1]`, на концах дают `0` и `1`, монотонны.
 
-## Зона 3 — «SD 1.5 и интеграция» (`chronomorph/backends/sd15.py`, `configs/day4.yaml`)
+### 2.2 `build_plan(n_frames, cfg)`
 
-### 3.1 Два прохода в `SD15Renderer.render`
+Расширить план на несколько точек таймлайна:
 
-Сейчас `SD15Renderer` делает один проход на кадр. Для перехода нужно:
+- время кадра `i / cfg.fps`;
+- один стиль — как в дне 1;
+- до первой точки и после последней: `s=0`, `prompt_b` пустой;
+- между точками A и B: `u` — доля времени, `s = easing(u)` по
+  `cfg.morph.easing`; заполнить `prompt`/`negative` (A) и `prompt_b`/`negative_b`
+  (B);
+- на точке таймлайна кадр относится к начинающемуся отрезку;
+- убрать старую заглушку «переходы появятся в день 4»;
+- **режим `morph.mode == "lora"`**: на переходном кадре (`0 < s < 1`) заполнить
+  `FramePlan.loras` результатом `morph.blend_weights(...)` для адаптеров
+  стилей A и B (учитывать только стили, которые есть в `cfg.lora.adapters`).
+  Вне перехода и в других режимах `loras` остаётся пустым;
+- не сломать `test_single_style_plan`.
+
+### 2.3 CLI-флаги (`chronomorph/cli.py`)
+
+Флаги уже добавлены в парсер `run`: `--morph-mode`, `--easing`, `--transition`.
+Нужно применить их к `cfg.morph` в `_cmd_run` до `--dry-run`/рендера и
+провалидировать конфиг. Если флаг не передан — оставить значение из конфига.
+В `--dry-run` выведите строку `morph: mode=... easing=... transition=...`,
+чтобы флаги было видно в выводе.
+
+Проверка: `pytest -q tests/test_schedule.py`.
+
+## Зона 3 — «Рендер и маски» (`chronomorph/backends/mock.py`, `chronomorph/backends/sd15.py`)
+
+### 3.1 `MockRenderer.render`
+
+Добавить переход:
 
 - если `frame_plan.prompt_b` задан и `0 < frame_plan.s < 1`:
-  1. отрендерить кадр со стилем A (как раньше, с его LoRA-адаптером и
-     ControlNet);
-  2. отрендерить тот же кадр со стилем B: промпт/негатив из
-     `prompt_b`/`negative_b`, LoRA-адаптер стиля B, та же карта контроля;
-  3. смешать два результата через `morph.blend_frames` с весом `s`;
-- иначе — один проход, как в дне 3.
+  - получить две стилизации кадра (`_stylize` для `prompt` и `prompt_b`);
+  - при `cfg.morph.transition == "crossfade"` смешать через `blend_frames` по
+    скаляру `s`;
+  - при `"wipe"` / `"radial"` собрать маску через `make_transition_mask` по
+    размеру кадра и смешать через `blend_frames(..., mask=mask)`;
+- в режиме `morph.mode == "lora"` mock всё равно использует пиксельный
+  fallback (у mock нет LoRA-слоёв);
+- сохранить проверку длины плана, детерминированность и `progress`.
 
-Требования и ловушки:
+### 3.2 `SD15Renderer.render`
 
-- **не использовать одновременно оба LoRA-адаптера** на одном проходе: для
-  второго прохода нужен именно адаптер стиля B;
-- `lora.frame_loras` сам подбирает адаптер по промпту, если явные веса не
-  переданы, — подумай, что передать во втором проходе;
-- ControlNet-карта для обоих проходов одна и та же (она построена из
-  оригинала);
-- генератор/seed и `progress` должны продолжать работать;
-- код не должен требовать GPU для импорта модуля; CPU-тесты не должны падать;
-- не сломать работу без LoRA и без ControlNet.
+Поддержать три ситуации:
 
-`configs/day4.yaml` уже задаёт `timeline: gta → arcane → pixel`,
-`morph.mode: pixel`, `morph.easing: smoothstep`, ControlNet и LoRA
+1. **Обычный кадр** (без перехода) — один проход, как в дне 3.
+2. **Переход в режиме `pixel`** (и fallback для `embedding`):
+   - два прохода: стиль A и стиль B;
+   - для B использовать `prompt_b` / `negative_b` и **LoRA-адаптер стиля B**,
+     а не A;
+   - ControlNet-карта для обоих проходов одна и та же;
+   - смешать кадры через `blend_frames` с учётом `cfg.morph.transition`
+     (`crossfade`, `wipe`, `radial`).
+3. **Переход в режиме `lora`**:
+   - если `frame_plan.loras` заполнен — **один** проход с обоими адаптерами
+     (их веса уже посчитаны в `build_plan`);
+   - если `loras` пуст (например, LoRA выключена) — безопасно откатиться на
+     пиксельный переход.
+
+Не сломать: общий генератор/seed, `progress`, работу без ControlNet/LoRA,
+ленивые импорты (CPU-тесты без GPU должны проходить).
+
+## Общий предпросмотр: `scripts/morph_preview.py`
+
+Реализовать:
+
+- `timeline_rows(cfg, n_frames)` — построить план через `build_plan` и вернуть
+  список словарей с полями `frame`, `time`, `s`, `prompt`, `prompt_b`, `loras`
+  (`loras` можно строкой `"name:weight;..."` или словарём — зафиксируйте в
+  тесте/коде);
+- `write_preview(rows, path)` — сохранить таблицу в CSV, создав папки;
+- `main()` уже собран: запуск
+  ```bash
+  python scripts/morph_preview.py --config configs/day4.yaml --frames 24 \
+    --out outputs/day4/timeline.csv
+  ```
+  должен работать без GPU.
 
 ## Мини-роль «наблюдатель за прогоном и отчётом»
 
-1. Запускает mock-прогон `configs/day4.yaml` и проверяет, что переход виден
-   на кадрах и в `demo_screenshots.jpg`.
-2. Смотрит `demo.metrics.json`: `flicker`, `layers`, `frames`.
-3. Если есть GPU — делает один реальный прогон (можно уменьшить `max_frames`)
-   и записывает, как ведут себя LoRA-адаптеры на стыках и в середине перехода.
-4. Заполняет `docs/reports/day4.md`: команды, таймлайн, замеры linear vs
-   smoothstep, что видно глазами, что сломалось.
-5. Если чего-то не проверить (нет GPU/весов) — честно пишет это в отчёте.
+1. Прогнать mock для разных комбинаций:
+   - `--morph-mode pixel --easing linear --transition crossfade`;
+   - `--morph-mode pixel --easing smoothstep --transition wipe`;
+   - `--morph-mode lora --easing cosine --transition radial` (mock покажет
+     пиксельный fallback, но план должен заполнить `loras`).
+2. Запустить `scripts/morph_preview.py` и приложить/описать таблицу `s(t)`.
+3. Если есть GPU — сравнить реальный `pixel` и `lora` переходы, записать
+   наблюдения (где LoRA-середина мутная/конфликтует, где маска выглядит лучше).
+4. Заполнить `docs/reports/day4.md`: команды, замеры, что видно глазами, что
+   сломалось.
 
 ## Где искать
 
-- `chronomorph/types.py` — поля `FramePlan`;
-- `chronomorph/config.py` — `MorphConfig`, `TimelinePoint`, `AppConfig`;
-- `chronomorph/lora.py` — как выбираются LoRA-адаптеры по промпту;
-- `dataclasses.replace` — пригодится, чтобы собрать второй `FramePlan` без
-  ручного копирования всех полей;
-- `numpy` — смешивание и интерполяция векторов.
+- `chronomorph/types.py` — `FramePlan`;
+- `chronomorph/config.py` — `MorphConfig`, допустимые значения;
+- `chronomorph/lora.py` — выбор весов адаптеров по промпту;
+- `dataclasses.replace` — второй `FramePlan` без ручного копирования полей;
+- `numpy` — маски и смешивание.
 
 ## Критерии приёмки
 
 - [ ] `pytest -q` зелёный (все старые тесты + новые тесты дня 4).
-- [ ] `morph.blend_frames` обрабатывает границы, середину и разные формы.
-- [ ] `morph.slerp` сохраняет норму и не падает на вырожденных случаях.
-- [ ] `build_plan` работает для любого количества стилей, с обоими easing.
-- [ ] Mock-переход реально смешивает две стилизации.
-- [ ] `SD15Renderer` умеет два прохода с переключением LoRA и ControlNet.
+- [ ] `morph.blend_frames` умеет скаляр и маску, проверяет формы.
+- [ ] `morph.slerp` сохраняет длину и безопасен на вырожденных случаях.
+- [ ] `morph.blend_weights` корректно объединяет словари весов.
+- [ ] `morph.make_transition_mask` даёт корректные `wipe` и `radial` маски.
+- [ ] Все easing-функции работают, `build_plan` поддерживает 1/2/3+ стилей и
+      режим `lora`.
+- [ ] CLI-флаги меняют `morph`-настройки.
+- [ ] Mock и `SD15Renderer` поддерживают `pixel`/`lora` и маски.
+- [ ] `scripts/morph_preview.py` пишет CSV.
 - [ ] `python -m chronomorph run --config configs/day4.yaml --backend mock`
       работает.
 - [ ] Заполнен `docs/reports/day4.md`.
@@ -167,7 +217,8 @@ git pull --rebase origin student
 pytest -q tests/test_morph.py tests/test_schedule.py
 git add chronomorph/morph.py chronomorph/schedule.py
 git add chronomorph/backends/mock.py chronomorph/backends/sd15.py
-git commit -m "день4: s(t), easing, slerp и морфинг"
+git add scripts/morph_preview.py
+git commit -m "день4: s(t), easing, lora-веса, маски и предпросмотр"
 git pull --rebase origin student
 git push origin student
 ```

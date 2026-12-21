@@ -38,6 +38,19 @@ def _parser() -> argparse.ArgumentParser:
     run.add_argument("--max-frames", type=int)
     run.add_argument("--resolution", type=int)
     run.add_argument("--seed", type=int)
+    run.add_argument("--morph-mode", choices=["pixel", "lora", "embedding"])
+    run.add_argument(
+        "--easing",
+        choices=[
+            "linear",
+            "smoothstep",
+            "ease_in",
+            "ease_out",
+            "ease_in_out",
+            "cosine",
+        ],
+    )
+    run.add_argument("--transition", choices=["crossfade", "wipe", "radial"])
     run.add_argument(
         "--dry-run",
         action="store_true",
@@ -106,6 +119,10 @@ def _cmd_run(args: argparse.Namespace) -> int:
         resolution=args.resolution,
         seed=args.seed,
     )
+
+    # TODO(«ПЛАТФОРМА»)
+    # Применить --morph-mode / --easing / --transition к cfg.morph
+    # (например, через dataclasses.replace) и провалидировать конфиг.
 
     if args.dry_run:
         from . import io_video, schedule

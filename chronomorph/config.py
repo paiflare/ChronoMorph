@@ -57,8 +57,13 @@ class AnimateDiffConfig:
 class MorphConfig:
     """Как склеивать стили во времени."""
 
-    mode: str = "pixel"  # pixel (два прохода + смешивание) | embedding (slerp эмбеддингов)
-    easing: str = "smoothstep"  # linear | smoothstep
+    # pixel (два прохода + смешивание кадров) | lora (один проход, два адаптера)
+    # | embedding (резерв под slerp эмбеддингов)
+    mode: str = "pixel"
+    # linear | smoothstep | ease_in | ease_out | ease_in_out | cosine
+    easing: str = "smoothstep"
+    # crossfade | wipe | radial
+    transition: str = "crossfade"
 
 
 @dataclass
@@ -269,7 +274,19 @@ def validate(cfg: AppConfig) -> None:
         raise ConfigError("controlnet.weight должен быть в диапазоне 0..2.")
     if cfg.animatediff.overlap >= cfg.animatediff.window:
         raise ConfigError("animatediff.overlap должен быть меньше window.")
-    if cfg.morph.mode not in {"pixel", "embedding"}:
-        raise ConfigError("morph.mode: pixel или embedding.")
-    if cfg.morph.easing not in {"linear", "smoothstep"}:
-        raise ConfigError("morph.easing: linear или smoothstep.")
+    if cfg.morph.mode not in {"pixel", "lora", "embedding"}:
+        raise ConfigError("morph.mode: pixel, lora или embedding.")
+    if cfg.morph.easing not in {
+        "linear",
+        "smoothstep",
+        "ease_in",
+        "ease_out",
+        "ease_in_out",
+        "cosine",
+    }:
+        raise ConfigError(
+            "morph.easing: linear, smoothstep, ease_in, ease_out, "
+            "ease_in_out или cosine."
+        )
+    if cfg.morph.transition not in {"crossfade", "wipe", "radial"}:
+        raise ConfigError("morph.transition: crossfade, wipe или radial.")

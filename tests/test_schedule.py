@@ -6,7 +6,14 @@ from pathlib import Path
 import pytest
 
 from chronomorph.config import load_config
-from chronomorph.schedule import build_plan, ease_smoothstep
+from chronomorph.schedule import (
+    build_plan,
+    ease_cosine,
+    ease_in_cubic,
+    ease_in_out_cubic,
+    ease_out_cubic,
+    ease_smoothstep,
+)
 from chronomorph.types import StyleSpec, TimelinePoint
 
 
@@ -98,6 +105,36 @@ def test_linear_easing(repo_root: Path) -> None:
     plan = build_plan(9, cfg)
 
     assert plan[2].s == pytest.approx(0.25, abs=0.05)
+
+
+def test_new_easing_functions() -> None:
+    for func in (ease_in_cubic, ease_out_cubic, ease_in_out_cubic, ease_cosine):
+        assert func(0.0) == pytest.approx(0.0)
+        assert func(1.0) == pytest.approx(1.0)
+        assert func(-1.0) == pytest.approx(0.0)
+        assert func(2.0) == pytest.approx(1.0)
+        assert 0.0 <= func(0.25) <= 1.0
+
+    assert ease_in_cubic(0.5) == pytest.approx(0.125)
+    assert ease_out_cubic(0.5) == pytest.approx(0.875)
+    assert ease_in_out_cubic(0.5) == pytest.approx(0.5)
+    assert ease_cosine(0.5) == pytest.approx(0.5)
+
+
+def test_build_plan_lora_mode_populates_loras(repo_root: Path) -> None:
+    cfg = load_config(repo_root / "configs" / "day4.yaml")
+    cfg = replace(
+        cfg,
+        fps=8.0,
+        morph=replace(cfg.morph, mode="lora", easing="linear"),
+    )
+
+    plan = build_plan(33, cfg)
+
+    assert plan[0].loras == {}
+    assert plan[8].loras == pytest.approx({"gta": 0.5, "arcane": 0.5})
+    assert plan[16].loras == {}
+    assert plan[32].loras == {}
 
 
 def test_smoothstep_edges() -> None:

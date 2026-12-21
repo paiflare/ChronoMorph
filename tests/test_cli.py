@@ -61,3 +61,41 @@ def test_dry_run_prints_plan(
     assert "frames" in out
     assert "timeline" in out
     assert not (tmp_path / "dry.mp4").exists()
+
+
+def test_morph_flags_override_dry_run(
+    repo_root: Path,
+    synthetic_clip: Path,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    code = main(
+        [
+            "run",
+            "--config",
+            str(repo_root / "configs" / "day4.yaml"),
+            "--backend",
+            "mock",
+            "--input",
+            str(synthetic_clip),
+            "--output",
+            str(tmp_path / "dry4.mp4"),
+            "--max-frames",
+            "4",
+            "--resolution",
+            "128",
+            "--morph-mode",
+            "lora",
+            "--easing",
+            "cosine",
+            "--transition",
+            "wipe",
+            "--dry-run",
+        ]
+    )
+
+    assert code == 0
+    out = capsys.readouterr().out
+    assert "morph" in out
+    assert "cosine" in out
+    assert not (tmp_path / "dry4.mp4").exists()
