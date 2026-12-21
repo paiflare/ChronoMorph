@@ -173,9 +173,9 @@ class SD15Renderer:
                     final_frame = blend_frames(img_a, img_b, frame_plan.s)
                 else:
                     mask = make_transition_mask(
-                        img_a.shape[:2], frame_plan.s, transition
+                        img_a.shape[0], img_a.shape[1], frame_plan.s, transition
                     )
-                    final_frame = blend_frames(img_a, img_b, mask=mask)
+                    final_frame = blend_frames(img_a, img_b, frame_plan.s, mask=mask)
             frames.append(final_frame)
             if progress is not None:
                 progress(index, len(plan), time.time() - started)

@@ -43,9 +43,9 @@ class MockRenderer:
                     styled_frame = blend_frames(styled_a, styled_b, frame_plan.s)
                 elif transition in ("wipe", "radial"):
                     mask = make_transition_mask(
-                        frame.shape[:2], frame_plan.s, transition
+                        frame.shape[0], frame.shape[1], frame_plan.s, transition
                     )
-                    styled_frame = blend_frames(styled_a, styled_b, mask=mask)
+                    styled_frame = blend_frames(styled_a, styled_b, frame_plan.s, mask=mask)
                 else:
                     styled_frame = styled_a
             else:
