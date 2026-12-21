@@ -9,6 +9,7 @@ from . import ffmpeg
 from .config import PROJECT_ROOT, ConfigError, load_config, with_overrides
 from .pipeline import run as run_pipeline
 from .weights import SETS
+from .config import validate
 
 DEFAULT_CONFIG = "configs/day1.yaml"
 DEFAULT_CLIP = "data/clips/demo.mp4"
@@ -123,9 +124,26 @@ def _cmd_run(args: argparse.Namespace) -> int:
     # TODO(«ПЛАТФОРМА»)
     # Применить --morph-mode / --easing / --transition к cfg.morph
     # (например, через dataclasses.replace) и провалидировать конфиг.
+    if(args.morph_mode is not None):
+        cfg.morph.mode=args.morph_mode
+    if(args.easing is not None):
+        cfg.morph.easing=args.easing
+    if(args.transition is not None):
+        cfg.morph.transition=args.transition
 
+    validate(cfg)
+    # print(f"output: {cfg.output}")
+
+   
     if args.dry_run:
+        
         from . import io_video, schedule
+
+        print(
+            f"morph: mode={cfg.morph.mode} "
+            f"easing={cfg.morph.easing} "
+            f"transition={cfg.morph.transition}"
+        )
 
         clip = io_video.load_video(
             cfg.input,
