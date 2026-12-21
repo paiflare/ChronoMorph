@@ -27,6 +27,7 @@ def configure_lora(unet, rank: int) -> None:
             # fp32 master weights только для LoRA: их мало по сравнению с UNet.
             param.data = param.data.float()
 
+
 def load_lora(unet,lora_path:Path,rank:int) -> None:
     try:
         from safetensors.torch import load_file
@@ -121,3 +122,4 @@ def save_lora(unet, output_dir: Path) -> None:
     output_dir.mkdir(parents=True, exist_ok=True)
     unet.save_attn_procs(output_dir)
     print(f"LoRa веса сохранены в директорию: {output_dir}")
+
