@@ -23,17 +23,24 @@
 
 ## Замеры
 
-| режим | easing | flicker | плавность (глазами) |
-|---|---|---|---|
-| pixel | linear | | |
-| pixel | smoothstep | | |
-| embedding | — | | |
+| режим | easing | transition | flicker | плавность (глазами) |
+|---|---|---|---|---|
+| pixel | linear | crossfade | | |
+| pixel | smoothstep | wipe | | |
+| lora | cosine | radial | | |
+| embedding (fallback) | — | — | | |
+
+## Предпросмотр `s(t)`
+
+- файл `outputs/day4/timeline.csv`:
+- что видно по таблице:
 
 ## Что видно глазами
 
 - Переход gta→arcane:
 - Переход arcane→pixel:
-- Артефакты на смеси:
+- Разница `pixel` vs `lora`:
+- Маска `wipe` / `radial`:
 - Кадр из `outputs/day4/demo_screenshots.jpg`:
 
 ## Что сломалось и как починили

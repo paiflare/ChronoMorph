@@ -18,6 +18,38 @@ def ease_smoothstep(x: float) -> float:
     return x * x * (3.0 - 2.0 * x)
 
 
+def ease_in_cubic(x: float) -> float:
+    """Медленный старт, быстрый финиш."""
+    # TODO(«ВРЕМЯ и ИНТЕГРАЦИЯ»)
+    raise NotImplementedError(
+        "Зона «время»: реализуйте ease_in_cubic — см. docs/tasks/day4.md."
+    )
+
+
+def ease_out_cubic(x: float) -> float:
+    """Быстрый старт, медленный финиш."""
+    # TODO(«ВРЕМЯ и ИНТЕГРАЦИЯ»)
+    raise NotImplementedError(
+        "Зона «время»: реализуйте ease_out_cubic — см. docs/tasks/day4.md."
+    )
+
+
+def ease_in_out_cubic(x: float) -> float:
+    """Плавный старт и финиш на кубической кривой."""
+    # TODO(«ВРЕМЯ и ИНТЕГРАЦИЯ»)
+    raise NotImplementedError(
+        "Зона «время»: реализуйте ease_in_out_cubic — см. docs/tasks/day4.md."
+    )
+
+
+def ease_cosine(x: float) -> float:
+    """Косинусное сглаживание."""
+    # TODO(«ВРЕМЯ и ИНТЕГРАЦИЯ»)
+    raise NotImplementedError(
+        "Зона «время»: реализуйте ease_cosine — см. docs/tasks/day4.md."
+    )
+
+
 def build_plan(n_frames: int, cfg: AppConfig) -> list[FramePlan]:
     """Построить план на каждый кадр."""
     if len(cfg.timeline) > 1:
@@ -42,6 +74,8 @@ def build_plan(n_frames: int, cfg: AppConfig) -> list[FramePlan]:
 
 
 # TODO(«ВРЕМЯ и ИНТЕГРАЦИЯ»)
-# Расширьте build_plan на несколько стилей: переходы по timeline, easing,
-# prompt_b/negative_b, корректные края таймлайна. См. docs/tasks/day4.md.
+# Расширьте build_plan на несколько стилей: переходы по timeline, все easing,
+# prompt_b/negative_b, края таймлайна. В режиме morph.mode == "lora" для
+# перехода заполните frame_plan.loras через morph.blend_weights(...).
+# См. docs/tasks/day4.md.
 

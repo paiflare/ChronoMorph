@@ -18,8 +18,9 @@ lora:
     pixel: data/styles/pixel/8bitdiffuser.safetensors
 
 morph:
-  mode: pixel
-  easing: smoothstep
+  mode: pixel          # pixel | lora | embedding
+  easing: smoothstep   # linear | smoothstep | ease_in | ease_out | ease_in_out | cosine
+  transition: crossfade # crossfade | wipe | radial
 
 timeline:
   - {t: 0.0, style: gta}

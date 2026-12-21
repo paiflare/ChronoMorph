@@ -136,6 +136,9 @@ class SD15Renderer:
 
 
 # TODO(«РЕНДЕР»)
-# Морфинг в SD15Renderer: при prompt_b и 0 < s < 1 отрендерите кадр в стиле A
-# и в стиле B (LoRA должны переключиться на нужный стиль) и смешайте
-# результаты через morph.blend_frames. См. docs/tasks/day4.md.
+# Морфинг в SD15Renderer:
+# - mode == "pixel": два прохода (A и B со своими LoRA) и смешивание кадров
+#   через blend_frames с учётом cfg.morph.transition;
+# - mode == "lora": один проход с обоими адаптерами из frame_plan.loras;
+# - ControlNet-карта, генератор/seed и progress не должны сломаться.
+# См. docs/tasks/day4.md.
