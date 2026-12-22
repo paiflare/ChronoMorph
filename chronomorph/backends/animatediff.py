@@ -7,12 +7,14 @@ from dataclasses import dataclass
 import time
 import numpy as np
 
-from pathlib import Path
-from chronomorph import lora
 
 from ..config import AppConfig, PROJECT_ROOT
 from ..types import Clip, FramePlan
 from .base import Progress
+from pathlib import Path
+from chronomorph import lora
+from ..morph import blend_frames
+from ..windows import blend_windows, plan_windows
 
 MOTION_ADAPTER_ID = "guoyww/animatediff-motion-adapter-v1-5-2"
 
@@ -238,11 +240,11 @@ class AnimateDiffRenderer:
                 f"({clip.n_frames} кадров)."
             )
         
-        if cfg.controlnet.enabled:
-            if (control_maps is None) or (len(control_maps) != clip.n_frames):
-                raise ValueError(
-                    "При использовании ControlNet необходимо передать control_maps"
-                )
+        if (control_maps is not None) and (len(control_maps) != clip.n_frames):
+            raise ValueError(
+                f"Карты контроля ({len(control_maps)} кадров) не совпадают с клипом "
+                f"({clip.n_frames} кадров)."
+            )
             
         if clip.n_frames == 0:
             return []
