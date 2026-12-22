@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 import numpy as np
-
+from .morph import blend_frames
 
 def plan_windows(n_frames: int, window: int = 16, overlap: int = 4) -> list[tuple[int, int]]:
     """Разбить n кадров на перекрывающиеся окна [start, end)."""
@@ -29,16 +29,14 @@ def plan_windows(n_frames: int, window: int = 16, overlap: int = 4) -> list[tupl
 
 
 def crossfade_weights(length: int) -> np.ndarray:
-    """Веса правого окна в зоне перекрытия длины length.
+    if(length<=0):
+        raise ValueError("Length should be natural number")
 
-    Возвращает float32-массив длины length со строго возрастающими весами
-    в диапазоне (0, 1): первый кадр перекрытия почти целиком из левого окна,
-    последний — почти целиком из правого.
-    """
-    # TODO(«ВРЕМЯ: КРОССФЕЙД»)
-    raise NotImplementedError(
-        "Зона «время»: реализуйте crossfade_weights — см. docs/tasks/day5.md."
-    )
+    res=np.ndarray(length,dtype=np.float32)
+    for i in range(length):
+        res[i]=(i+1.0)/(length+1)
+    
+    return res
 
 
 def blend_windows(
@@ -53,7 +51,30 @@ def blend_windows(
     overlap — размер перекрытия соседних окон.
     Возвращает плоский список кадров длины последнего end.
     """
-    # TODO(«ВРЕМЯ: ОКНА»)
-    raise NotImplementedError(
-        "Зона «время»: реализуйте blend_windows — см. docs/tasks/day5.md."
-    )
+    if(overlap>0):
+        weights=crossfade_weights(overlap)
+    if(len(frames)!=len(windows)):
+        raise ValueError("Frames and windows have diffirient sizes")
+    for i in range(len(frames)):
+        if(2*overlap>len(frames[i])):
+            raise ValueError("К сожалению алгоритм уверенно работает при 2 * overlap <= len(frames[i])")
+    if not frames:
+        return []
+    
+    res : list=[]
+    for i in range(overlap):
+        res.append(frames[0][i])
+    
+    for i in range(len(frames)):
+        if(windows[i][1]-windows[i][0] != len(frames[i])):
+            raise ValueError("Размер окна не совподает с соответствующим набором кадров")
+        for j in range(overlap,len(frames[i])-overlap):
+            res.append(frames[i][j])
+        if (i!=len(frames)-1):
+            for j in range(overlap):
+                res.append(blend_frames(frames[i][j+(len(frames[i])-overlap)],frames[i+1][j],weights[j]))
+        else:
+            for j in range(len(frames[i])-overlap,len(frames[i])):
+                res.append(frames[i][j])
+
+    return res
