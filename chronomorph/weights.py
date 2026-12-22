@@ -24,6 +24,8 @@ SETS: dict[str, dict] = {
     "controlnet-softedge": {"repo_id": "lllyasviel/control_v11p_sd15_softedge"},
     "controlnet-canny": {"repo_id": "lllyasviel/control_v11p_sd15_canny"},
     "controlnet-pose": {"repo_id": "lllyasviel/control_v11p_sd15_openpose"},
+    # AnimateDiff (день 5).
+    "animatediff": {"repo_id": "guoyww/animatediff-motion-adapter-v1-5-2"},
     # Датасеты
     "arcane-dataset": {
         "repo_id": "nitrosocke/arcane-diffusion-dataset",

@@ -30,11 +30,6 @@
 | lora | cosine | radial | | |
 | embedding (fallback) | — | — | | |
 
-## Предпросмотр `s(t)`
-
-- файл `outputs/day4/timeline.csv`:
-- что видно по таблице:
-
 ## Что видно глазами
 
 - Переход gta→arcane:

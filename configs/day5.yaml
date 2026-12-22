@@ -1,0 +1,11 @@
+# День 5: движение. AnimateDiff гасит мерцание окнами с перекрытием.
+extends: day4.yaml
+
+output: outputs/day5/demo.mp4
+
+animatediff:
+  enabled: true
+  window: 16
+  overlap: 4
+  steps: 6
+  lightning: true
