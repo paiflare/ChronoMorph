@@ -7,5 +7,9 @@ animatediff:
   enabled: true
   window: 16
   overlap: 4
-  steps: 6
-  lightning: true
+  steps: 20
+
+timeline:
+  - {t: 0.0, style: gta}
+  - {t: 3.0, style: arcane}
+  - {t: 6.0, style: pixel}
