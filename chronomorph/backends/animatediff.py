@@ -4,13 +4,15 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+import time
 import numpy as np
+
+from pathlib import Path
+from chronomorph import lora
 
 from ..config import AppConfig, PROJECT_ROOT
 from ..types import Clip, FramePlan
 from .base import Progress
-from pathlib import Path
-from chronomorph import lora
 
 MOTION_ADAPTER_ID = "guoyww/animatediff-motion-adapter-v1-5-2"
 
@@ -50,11 +52,32 @@ def plan_window_styles(
     Возвращает (styles, recipes), где len(recipes) == len(window_plan).
     Пустой план -> ([], []).
     """
+
+    style_passes: list[StylePass] = []
+    frame_recipes: list[FrameRecipe] = []
+
+    for frame in window_plan:
+        style_a = StylePass(frame.prompt, frame.negative)
+        if (style_a not in style_passes) and (frame.s < 1):
+            style_passes.append(style_a)
+        
+        if frame.prompt_b:
+            style_b = StylePass(frame.prompt_b, frame.negative_b)
+            if 0 < frame.s < 1:
+                if style_b not in style_passes:
+                    style_passes.append(style_b)
+                frame_recipes.append(FrameRecipe(style_a, style_b, frame.s))
+            elif frame.s >= 1:
+                if style_b not in style_passes:
+                    style_passes.append(style_b)
+                frame_recipes.append(FrameRecipe(style_b, None, frame.s))
+            else:
+                frame_recipes.append(FrameRecipe(style_a, None, frame.s))
+        else:
+            frame_recipes.append(FrameRecipe(style_a, None, frame.s))
+    
+    return style_passes, frame_recipes
     # TODO(«ДВИЖЕНИЕ: СТИЛИ ОКНА»)
-    raise NotImplementedError(
-        "Зона «движение»: реализуйте plan_window_styles — "
-        "см. docs/tasks/day5.md."
-    )
 
 
 class AnimateDiffRenderer:
@@ -127,11 +150,77 @@ class AnimateDiffRenderer:
 
         Вернуть список кадров той же длины, что и frames, в uint8 RGB.
         """
+        target_len = len(frames)
+        if target_len == 0:
+            return []
+        
+        from PIL import Image
+
+        if self._pipe is None:
+            self._load()
+
+        torch = self._torch
+        if torch is None:
+            import torch
+        
+        generator = torch.Generator(device=self._device).manual_seed(seed)
+        size = cfg.resolution
+
+        args: dict[str, object] = {
+            "prompt": prompt,
+            "negative_prompt": negative or None,
+            "num_inference_steps": cfg.animatediff.steps,
+            "guidance_scale": cfg.render.guidance,
+            "generator": generator,
+        }
+
+        if self._is_v2v:
+            video_pil = [
+                Image.fromarray(f).convert("RGB").resize((size, size))
+                for f in frames
+            ]
+            args["video"] = video_pil
+            args["strength"] = cfg.render.strength
+        else:
+            args["num_frames"] = target_len
+            args["width"] = size
+            args["height"] = size
+
+        output = self._pipe(**args)
+
+        raw_frames = output.frames[0] if hasattr(output, "frames") else output
+
+        result: list[np.ndarray] = []
+        for frame in raw_frames:
+            if isinstance(frame, Image.Image):
+                arr = np.asarray(frame.convert("RGB"), dtype=np.uint8)
+            elif hasattr(frame, "detach"):
+                t = frame.detach().cpu()
+                if t.ndim == 3 and t.shape[0] in (1, 3, 4):
+                    t = t.permute(1, 2, 0)
+                arr = np.clip(t.numpy() * 255.0, 0, 255).astype(np.uint8)
+            else:
+                arr = np.asarray(frame)
+                if np.issubdtype(arr.dtype, np.floating) and arr.max() <= 1.0:
+                    arr = np.clip(arr * 255.0, 0, 255).astype(np.uint8)
+                else:
+                    arr = arr.astype(np.uint8, copy=False)
+            result.append(arr)
+
+        if len(result) > target_len:
+            result = result[:target_len]
+        elif len(result) < target_len:
+            fallback = (
+                result[-1]
+                if result
+                else np.zeros((size, size, 3), dtype=np.uint8)
+            )
+            while len(result) < target_len:
+                result.append(fallback.copy())
+        
+        return result
+
         # TODO(«ДВИЖЕНИЕ: ОКНО»)
-        raise NotImplementedError(
-            "Зона «движение»: реализуйте AnimateDiffRenderer._run_window — "
-            "см. docs/tasks/day5.md."
-        )
 
     def render(
             self,
@@ -142,8 +231,65 @@ class AnimateDiffRenderer:
             control_maps: list[np.ndarray] | None = None,
     ) -> list[np.ndarray]:
         """Отрендерить клип окнами и склеить их кроссфейдом."""
-        # TODO(«ДВИЖЕНИЕ: РЕНДЕР»)
-        raise NotImplementedError(
-            "Зона «движение»: реализуйте AnimateDiffRenderer.render — "
-            "см. docs/tasks/day5.md."
+
+        if len(plan) != clip.n_frames:
+            raise ValueError(
+                f"План ({len(plan)} кадров) не совпадает с клипом "
+                f"({clip.n_frames} кадров)."
+            )
+        
+        if cfg.controlnet.enabled:
+            if (control_maps is None) or (len(control_maps) != clip.n_frames):
+                raise ValueError(
+                    "При использовании ControlNet необходимо передать control_maps"
+                )
+            
+        if clip.n_frames == 0:
+            return []
+        
+        if self._pipe is None:
+            self._load()
+        
+        windows = plan_windows(
+            clip.n_frames, cfg.animatediff.window, cfg.animatediff.overlap
         )
+
+        started = time.time()
+        window_outputs: list[list[np.ndarray]] = []
+
+        for win_idx, (start, end) in enumerate(windows):
+            win_frames = clip.frames[start:end]
+            win_plan = plan[start:end]
+            styles, recipes = plan_window_styles(win_plan)
+
+            rendered_by_style: dict[StylePass, list[np.ndarray]] = {}
+            for style_idx, style in enumerate(styles):
+                synthetic_plan = FramePlan(
+                    index=start,
+                    time=win_plan[0].time,
+                    prompt=style.prompt,
+                    negative=style.negative,
+                )
+                self._set_adapters(synthetic_plan, cfg)
+                pass_seed = cfg.seed + start * 100 + style_idx
+                rendered_by_style[style] = self._run_window(
+                    cfg, win_frames, style.prompt, style.negative, pass_seed
+                )
+
+            win_result: list[np.ndarray] = []
+            for frame_idx, recipe in enumerate(recipes):
+                img_a = rendered_by_style[recipe.style_a][frame_idx]
+                if recipe.style_b is None:
+                    win_result.append(img_a.copy())
+                else:
+                    img_b = rendered_by_style[recipe.style_b][frame_idx]
+                    win_result.append(blend_frames(img_a, img_b, recipe.s))
+
+            window_outputs.append(win_result)
+
+            if progress is not None:
+                progress(win_idx, len(windows), time.time() - started)
+
+        return blend_windows(windows, window_outputs, cfg.animatediff.overlap)
+        # TODO(«ДВИЖЕНИЕ: РЕНДЕР»)
+        
