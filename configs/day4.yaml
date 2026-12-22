@@ -26,5 +26,5 @@ morph:
 
 timeline:
   - {t: 0.0, style: gta}
-  - {t: 3.0, style: pixel}
-  - {t: 6.0, style: arcane}
+  - {t: 2.0, style: arcane}
+  - {t: 4.0, style: pixel}
