@@ -51,30 +51,25 @@ def blend_windows(
     overlap — размер перекрытия соседних окон.
     Возвращает плоский список кадров длины последнего end.
     """
-    if(overlap>0):
-        weights=crossfade_weights(overlap)
-    if(len(frames)!=len(windows)):
+    if len(frames) != len(windows):
         raise ValueError("Frames and windows have diffirient sizes")
-    for i in range(len(frames)):
-        if(2*overlap>len(frames[i])):
-            raise ValueError("К сожалению алгоритм уверенно работает при 2 * overlap <= len(frames[i])")
-    if not frames:
+    for (start, end), group in zip(windows, frames):
+        if end - start != len(group):
+            raise ValueError("Размер окна не совпадает с соответствующим набором кадров")
+    if not windows:
         return []
-    
-    res : list=[]
-    for i in range(overlap):
-        res.append(frames[0][i])
-    
-    for i in range(len(frames)):
-        if(windows[i][1]-windows[i][0] != len(frames[i])):
-            raise ValueError("Размер окна не совподает с соответствующим набором кадров")
-        for j in range(overlap,len(frames[i])-overlap):
+
+    res: list = list(frames[0])
+    for i in range(1, len(windows)):
+        prev_end = windows[i - 1][1]
+        start, end = windows[i]
+        overlap_len = max(0, min(prev_end, end) - start)
+        weights = crossfade_weights(overlap_len) if overlap_len > 0 else []
+        for j in range(overlap_len):
+            res[start + j] = blend_frames(
+                res[start + j], frames[i][j], float(weights[j])
+            )
+        for j in range(overlap_len, len(frames[i])):
             res.append(frames[i][j])
-        if (i!=len(frames)-1):
-            for j in range(overlap):
-                res.append(blend_frames(frames[i][j+(len(frames[i])-overlap)],frames[i+1][j],weights[j]))
-        else:
-            for j in range(len(frames[i])-overlap,len(frames[i])):
-                res.append(frames[i][j])
 
     return res

@@ -176,7 +176,7 @@ class AnimateDiffRenderer:
             "generator": generator,
         }
 
-        if self._is_v2v:
+        if self._pipe_flag:
             video_pil = [
                 Image.fromarray(f).convert("RGB").resize((size, size))
                 for f in frames
@@ -273,7 +273,7 @@ class AnimateDiffRenderer:
                     negative=style.negative,
                 )
                 self._set_adapters(synthetic_plan, cfg)
-                pass_seed = cfg.seed + start * 100 + style_idx
+                pass_seed = cfg.seed + start + style_idx * 1000
                 rendered_by_style[style] = self._run_window(
                     cfg, win_frames, style.prompt, style.negative, pass_seed
                 )
