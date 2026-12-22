@@ -15,6 +15,7 @@ from .. import lora
 from ..config import AppConfig, PROJECT_ROOT
 from ..types import Clip, FramePlan
 from .base import Progress
+from ..morph import make_transition_mask, blend_frames
 
 CONTROLNET_MODELS = {
             "depth": "lllyasviel/control_v11f1p_sd15_depth",
@@ -122,13 +123,60 @@ class SD15Renderer:
                 args["control_image"] = control_image
                 args["controlnet_conditioning_scale"] = cfg.controlnet.weight
 
-            weights = lora.frame_loras(frame_plan, cfg)
-            if weights:
-                names = list(weights)
-                self._pipe.set_adapters(names, [weights[name] for name in names])
+            is_transition = (
+                frame_plan.prompt_b is not None and 0.0 < frame_plan.s < 1.0
+            )
 
-            result = self._pipe(**args).images[0]
-            frames.append(np.asarray(result.convert("RGB"), dtype=np.uint8))
+            use_lora_morph = (
+                is_transition
+                and cfg.morph.mode == "lora"
+                and bool(frame_plan.loras)
+            )
+
+            if (not is_transition) or (use_lora_morph):
+                weights = lora.frame_loras(frame_plan, cfg)
+                if weights:
+                    names = list(weights)
+                    self._pipe.set_adapters(names, [weights[name] for name in names])
+
+                result = self._pipe(**args).images[0]
+                final_frame = np.asarray(result.convert("RGB"), dtype=np.uint8)
+            else:
+                weights = lora.frame_loras(frame_plan, cfg)
+                if weights:
+                    names = list(weights)
+                    self._pipe.set_adapters(names, [weights[name] for name in names])
+                
+                args_a = {
+                    **args,
+                }
+                res_a = self._pipe(**args_a).images[0]
+                img_a = np.asarray(res_a.convert("RGB"), dtype=np.uint8)
+
+                frame_plan_b = FramePlan(index=frame_plan.index, time=frame_plan.time, prompt=frame_plan.prompt_b)
+                weights = lora.frame_loras(frame_plan_b, cfg)
+
+                if weights:
+                    names = list(weights)
+                    self._pipe.set_adapters(names, [weights[name] for name in names])
+
+                args_b = {
+                    **args,
+                    "prompt": frame_plan.prompt_b,
+                    "negative_prompt": frame_plan.negative_b or None,
+                }
+                res_b = self._pipe(**args_b).images[0]
+                img_b = np.asarray(res_b.convert("RGB"), dtype=np.uint8)
+
+                transition = cfg.morph.transition
+                if transition == "crossfade":
+                    final_frame = blend_frames(img_a, img_b, frame_plan.s)
+                else:
+                    mask = make_transition_mask(
+                        img_a.shape[0], img_a.shape[1], frame_plan.s, transition
+                    )
+                    final_frame = blend_frames(img_a, img_b, frame_plan.s, mask=mask)
+            frames.append(final_frame)
             if progress is not None:
                 progress(index, len(plan), time.time() - started)
         return frames

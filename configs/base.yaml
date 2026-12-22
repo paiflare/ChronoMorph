@@ -23,10 +23,14 @@ styles:
       photo, realistic, blurry, low quality, deformed, extra fingers
   arcane:
     prompt: >-
-      arcane style, painterly illustration, bold shapes, stylized faces,
-      a person walking down a street
+      arcane style, Jinx from Arcane on a skateboard, long blue braids, dark outfit and atmosphere, dark painterly 3D animation, exact pose
     negative: >-
       photo, realistic, blurry, low quality, deformed, extra fingers, watermark
+  arcane_manual:
+    prompt: >-
+      arcane style, painterly 3D animation, arcane style, hand-painted brush textures, dark grim atmosphere, heavy sculpted shadows, preserve exact pose and identity
+    negative: >-
+      photo, realistic, low quality, deformed, extra fingers, watermark
   gta:
     prompt: >-
       gtav style, game artwork, bold poster shading, a person walking down a street

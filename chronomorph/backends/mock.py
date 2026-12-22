@@ -11,6 +11,7 @@ import numpy as np
 from ..config import AppConfig
 from ..types import Clip, FramePlan
 from .base import Progress
+from ..morph import make_transition_mask, blend_frames
 
 
 class MockRenderer:
@@ -34,7 +35,21 @@ class MockRenderer:
         start = time.perf_counter()
         # обработка каждого кадра
         for idx, (frame, frame_plan) in enumerate(zip(clip.frames, plan)):
-            styled_frame = self._stylize(frame, frame_plan.prompt)
+            styled_a = self._stylize(frame, frame_plan.prompt)
+            if (frame_plan.prompt_b is not None) and (0.0 < frame_plan.s < 1.0):
+                styled_b = self._stylize(frame, frame_plan.prompt_b)
+                transition = cfg.morph.transition
+                if transition == "crossfade":
+                    styled_frame = blend_frames(styled_a, styled_b, frame_plan.s)
+                elif transition in ("wipe", "radial"):
+                    mask = make_transition_mask(
+                        frame.shape[0], frame.shape[1], frame_plan.s, transition
+                    )
+                    styled_frame = blend_frames(styled_a, styled_b, frame_plan.s, mask=mask)
+                else:
+                    styled_frame = styled_a
+            else:
+                styled_frame = styled_a
             results.append(styled_frame)
             # Вывод прогресса при передаче соответствующей функции
             if progress is not None:
@@ -67,7 +82,4 @@ class MockRenderer:
 
 
 # TODO(«РЕНДЕР и МЕТРИКА»)
-# Переход в mock: при prompt_b и 0 < s < 1 смешайте две стилизации этого кадра
-# с учётом cfg.morph.transition (crossfade / wipe / radial).
-# Для lora-режима mock остаётся пиксельным фолбэком.
-# Прогресс и проверку длины плана не сломать. См. docs/tasks/day4.md.
+

@@ -24,12 +24,18 @@ SETS: dict[str, dict] = {
     "controlnet-softedge": {"repo_id": "lllyasviel/control_v11p_sd15_softedge"},
     "controlnet-canny": {"repo_id": "lllyasviel/control_v11p_sd15_canny"},
     "controlnet-pose": {"repo_id": "lllyasviel/control_v11p_sd15_openpose"},
+    # Датасеты
+    "arcane-dataset": {
+        "repo_id": "nitrosocke/arcane-diffusion-dataset",
+        "repo_type": "dataset",
+        "local_dir": "data/styles/arcane_manual",
+    },
 }
 
 
-def fetch(name: str = "sd15") -> str:
+def fetch(name: str = "sd15", local_dir: str | None = None) -> str:
     if name not in SETS:
-        raise ValueError(f"Неизвестный набор весов: {name}. Доступно: {sorted(SETS)}")
+        raise ValueError(f"Неизвестный набор: {name}. Доступно: {sorted(SETS)}")
 
     try:
         from huggingface_hub import snapshot_download
@@ -39,10 +45,14 @@ def fetch(name: str = "sd15") -> str:
         ) from exc
 
     spec = SETS[name]
+    target_dir = local_dir or spec.get("local_dir")
+
     print(f"downloading {name}: {spec['repo_id']}")
     path = snapshot_download(
         repo_id=spec["repo_id"],
+        repo_type=spec.get("repo_type", "model"),
         allow_patterns=spec.get("allow_patterns"),
+        local_dir=target_dir,
     )
     print(f"ok: {path}")
     return path
