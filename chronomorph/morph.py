@@ -115,6 +115,3 @@ def make_transition_mask(
     mask = np.clip((s - d) / softness + 0.5, 0, 1)
     mask = mask.astype(np.float32)
     return mask
-    raise NotImplementedError(
-        "Зона «морфинг»: реализуйте make_transition_mask — см. docs/tasks/day4.md."
-    )

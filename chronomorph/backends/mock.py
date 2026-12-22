@@ -82,4 +82,7 @@ class MockRenderer:
 
 
 # TODO(«РЕНДЕР и МЕТРИКА»)
-
+# Переход в mock: при prompt_b и 0 < s < 1 смешайте две стилизации этого кадра
+# с учётом cfg.morph.transition (crossfade / wipe / radial).
+# Для lora-режима mock остаётся пиксельным фолбэком.
+# Прогресс и проверку длины плана не сломать. См. docs/tasks/day4.md.

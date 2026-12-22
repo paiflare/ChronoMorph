@@ -146,7 +146,7 @@ class SD15Renderer:
                 if weights:
                     names = list(weights)
                     self._pipe.set_adapters(names, [weights[name] for name in names])
-                
+
                 args_a = {
                     **args,
                 }
