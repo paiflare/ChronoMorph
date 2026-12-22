@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from pathlib import Path
 
 from chronomorph import io_video
@@ -35,3 +36,26 @@ def test_mock_pipeline_end_to_end(
 
     clip = io_video.load_video(output, fps=8, resolution=256, max_frames=6)
     assert clip.n_frames == 6
+
+
+def test_mock_pipeline_reports_morph_mode_when_transition_not_on_first_frame(
+    repo_root: Path, synthetic_clip: Path, tmp_path: Path
+) -> None:
+    cfg = load_config(repo_root / "configs" / "day4.yaml")
+    cfg = replace(
+        cfg,
+        backend="mock",
+        input=synthetic_clip,
+        output=tmp_path / "morph.mp4",
+        max_frames=4,
+        resolution=256,
+        controlnet=replace(cfg.controlnet, enabled=False),
+        morph=replace(cfg.morph, mode="lora"),
+    )
+
+    run(cfg)
+
+    report = json.loads(
+        (tmp_path / "morph.metrics.json").read_text(encoding="utf-8")
+    )
+    assert report["layers"]["morph"] == "lora"

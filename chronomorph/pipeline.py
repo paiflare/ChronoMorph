@@ -56,7 +56,11 @@ def run(cfg: AppConfig) -> Path:
             "controlnet": cfg.controlnet.enabled,
             "lora": cfg.lora.enabled,
             "animatediff": cfg.animatediff.enabled,
-            "morph": cfg.morph.mode if len(plan) and plan[0].prompt_b else "off",
+            "morph": (
+                cfg.morph.mode
+                if any(frame.prompt_b for frame in plan)
+                else "off"
+            ),
         },
         "render": {
             "model_id": cfg.render.model_id,
