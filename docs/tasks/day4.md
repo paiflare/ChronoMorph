@@ -18,7 +18,6 @@
 | `chronomorph/cli.py` | флаги `--morph-mode`, `--easing`, `--transition` |
 | `chronomorph/backends/mock.py` | переход в mock-рендерере |
 | `chronomorph/backends/sd15.py` | режимы `pixel` / `lora`, маски, два прохода |
-| `scripts/morph_preview.py` | таблица таймлайна и `s(t)` для отладки |
 | `configs/day4.yaml` | таймлайн gta→arcane→pixel, режимы morph |
 | `tests/test_morph.py`, `tests/test_schedule.py` | тесты (часть красная) |
 | `docs/reports/day4.md` | отчёт наблюдателя |
@@ -156,22 +155,6 @@
 Не сломать: общий генератор/seed, `progress`, работу без ControlNet/LoRA,
 ленивые импорты (CPU-тесты без GPU должны проходить).
 
-## Общий предпросмотр: `scripts/morph_preview.py`
-
-Реализовать:
-
-- `timeline_rows(cfg, n_frames)` — построить план через `build_plan` и вернуть
-  список словарей с полями `frame`, `time`, `s`, `prompt`, `prompt_b`, `loras`
-  (`loras` можно строкой `"name:weight;..."` или словарём — зафиксируйте в
-  тесте/коде);
-- `write_preview(rows, path)` — сохранить таблицу в CSV, создав папки;
-- `main()` уже собран: запуск
-  ```bash
-  python scripts/morph_preview.py --config configs/day4.yaml --frames 24 \
-    --out outputs/day4/timeline.csv
-  ```
-  должен работать без GPU.
-
 ## Мини-роль «наблюдатель за прогоном и отчётом»
 
 1. Прогнать mock для разных комбинаций:
@@ -179,10 +162,9 @@
    - `--morph-mode pixel --easing smoothstep --transition wipe`;
    - `--morph-mode lora --easing cosine --transition radial` (mock покажет
      пиксельный fallback, но план должен заполнить `loras`).
-2. Запустить `scripts/morph_preview.py` и приложить/описать таблицу `s(t)`.
-3. Если есть GPU — сравнить реальный `pixel` и `lora` переходы, записать
+2. Если есть GPU — сравнить реальный `pixel` и `lora` переходы, записать
    наблюдения (где LoRA-середина мутная/конфликтует, где маска выглядит лучше).
-4. Заполнить `docs/reports/day4.md`: команды, замеры, что видно глазами, что
+3. Заполнить `docs/reports/day4.md`: команды, замеры, что видно глазами, что
    сломалось.
 
 ## Где искать
@@ -204,7 +186,6 @@
       режим `lora`.
 - [ ] CLI-флаги меняют `morph`-настройки.
 - [ ] Mock и `SD15Renderer` поддерживают `pixel`/`lora` и маски.
-- [ ] `scripts/morph_preview.py` пишет CSV.
 - [ ] `python -m chronomorph run --config configs/day4.yaml --backend mock`
       работает.
 - [ ] Заполнен `docs/reports/day4.md`.
@@ -217,8 +198,7 @@ git pull --rebase origin student
 pytest -q tests/test_morph.py tests/test_schedule.py
 git add chronomorph/morph.py chronomorph/schedule.py
 git add chronomorph/backends/mock.py chronomorph/backends/sd15.py
-git add scripts/morph_preview.py
-git commit -m "день4: s(t), easing, lora-веса, маски и предпросмотр"
+git commit -m "день4: s(t), easing, lora-веса и маски"
 git pull --rebase origin student
 git push origin student
 ```
