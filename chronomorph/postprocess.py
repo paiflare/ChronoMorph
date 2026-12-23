@@ -9,23 +9,37 @@ from PIL import Image
 from .config import PostprocessConfig
 
 
-def apply(frames: list[np.ndarray], cfg: PostprocessConfig, gpu: bool = False) -> list[np.ndarray]:
+def apply(frames: list[np.ndarray], cfg: PostprocessConfig) -> list[np.ndarray]:
     """Применить включённые шаги пост-обработки."""
     # TODO(«ПОЛИРОВКА»)
     if len(frames) == 0:
-        return frames
+        return []
     
+    gpu = False
+    try:
+        import torch
+        gpu = torch.cuda.is_available()
+    except ImportError:
+        gpu = False
+
+
     result = [frame.copy() for frame in frames]
 
     if cfg.upscale:
         if gpu:
-            result = upscale_realesrgan(result)
+            try:
+                result = upscale_realesrgan(result)
+            except Exception:
+                result = upscale_cpu(result)
         else:
             result = upscale_cpu(result)
 
     if cfg.rife:
         if gpu:
-            result = interpolate_rife(result, 2)
+            try:
+                result = interpolate_rife(result, 2)
+            except Exception:
+                result = interpolate_linear(result, 2)
         else:
             result = interpolate_linear(result, 2)
 
