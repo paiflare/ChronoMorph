@@ -26,6 +26,9 @@ SETS: dict[str, dict] = {
     "controlnet-pose": {"repo_id": "lllyasviel/control_v11p_sd15_openpose"},
     # AnimateDiff (день 5).
     "animatediff": {"repo_id": "guoyww/animatediff-motion-adapter-v1-5-2"},
+
+    # Апскейл (день 6).
+    "esrgan": {"repo_id": "stabilityai/stable-diffusion-x4-upscaler"},
     # Датасеты
     "arcane-dataset": {
         "repo_id": "nitrosocke/arcane-diffusion-dataset",
