@@ -7,7 +7,7 @@ from pathlib import Path
 
 from . import generate, io_video, metrics, postprocess, schedule
 from .config import AppConfig
-from dataclasses import asdict
+
 
 def run(cfg: AppConfig) -> Path:
     started = time.time()
@@ -44,11 +44,7 @@ def run(cfg: AppConfig) -> Path:
         frames,
         cfg.output,
     )
-    config_dict=asdict(cfg)
-    for key,val in config_dict.items():
-        if(isinstance(val,Path)):
-            config_dict[key]=str(val)
-        
+
     payload = {
         "input": str(cfg.input),
         "output": str(cfg.output),
@@ -58,14 +54,36 @@ def run(cfg: AppConfig) -> Path:
         "fps": out_fps,
         "seed": cfg.seed,
         "layers": {
-            "controlnet": cfg.controlnet.enabled,
-            "lora": cfg.lora.enabled,
-            "animatediff": cfg.animatediff.enabled,
-            "morph": (
-                cfg.morph.mode
-                if any(frame.prompt_b for frame in plan)
-                else "off"
-            ),
+            "controlnet": {
+                "enabled": cfg.controlnet.enabled,
+                "kind": cfg.controlnet.kind,
+                "weight": cfg.controlnet.weight,
+            },
+            "lora": {
+                "enabled": cfg.lora.enabled,
+                "adapters": cfg.lora.adapters,
+            },
+            "animatediff": {
+                "enabled": cfg.animatediff.enabled,
+                "window": cfg.animatediff.window,
+                "overlap": cfg.animatediff.overlap,
+                "steps": cfg.animatediff.steps,
+            },
+            "morph": {
+                "mode": (
+                    cfg.morph.mode
+                    if any(frame.prompt_b for frame in plan)
+                    else "off"
+                ),
+                "easing": cfg.morph.easing,
+                "transition": cfg.morph.transition,
+            },
+            "postprocess": {
+                "upscale": cfg.postprocess.upscale,
+                "rife": cfg.postprocess.rife,
+                "color": cfg.postprocess.color,
+                "audio": cfg.postprocess.audio,
+            },
         },
         "render": {
             "model_id": cfg.render.model_id,
@@ -74,12 +92,14 @@ def run(cfg: AppConfig) -> Path:
             "strength": cfg.render.strength,
         },
         "elapsed_sec": round(time.time() - started, 2),
-        "config" : config_dict
     }
+
     if cfg.metrics.flicker:
         payload["flicker"] = round(metrics.flicker(frames), 6)
+
     if cfg.metrics.warped:
         payload["warped_flicker"] = round(metrics.warped_flicker(frames), 6)
+
     if cfg.metrics.structure:
         payload["structure"] = metrics.structure(metrics.gray_stack(frames))
 
@@ -88,6 +108,8 @@ def run(cfg: AppConfig) -> Path:
 
     total = time.time() - started
     print(f"done in {total:.1f}s -> {cfg.output}")
+
     if "flicker" in payload:
         print(f"flicker = {payload['flicker']:.4f} (меньше — лучше)")
+
     return cfg.output
