@@ -150,10 +150,6 @@ def _cmd_run(args: argparse.Namespace) -> int:
         seed=args.seed,
     )
 
-    # TODO(«ПЛАТФОРМА»)
-    # Применить --morph-mode / --easing / --transition к cfg.morph
-    # (например, через dataclasses.replace) и провалидировать конфиг.
-   
 
     if(args.morph_mode is not None):
         cfg.morph.mode=args.morph_mode

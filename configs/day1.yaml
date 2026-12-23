@@ -4,5 +4,6 @@ extends: base.yaml
 
 backend: sd15
 input: data/clips/demo.mp4
+max_frames: 80
+
 output: outputs/day1/demo.mp4
-max_frames: 40

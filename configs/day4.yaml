@@ -1,23 +1,7 @@
 # День 4: время. Морфинг стиля по таймлайну gta -> arcane -> pixel.
-extends: base.yaml
+extends: day3.yaml
 
-input: data/clips/demo.mp4
 output: outputs/day4/demo.mp4
-max_frames: 40
-
-controlnet:
-  enabled: true
-  kind: softedge
-  weight: 0.5
-
-lora:
-  enabled: true
-  adapters:
-    arcane: data/styles/arcane/arcane_offset.safetensors
-    gta: data/styles/gta/gta5_artwork.safetensors
-    pixel: data/styles/pixel/8bitdiffuser.safetensors
-    arcane_manual: data/styles/arcane_manual/pytorch_lora_weights.safetensors
-    darksouls: data/styles/DarkSoulsExtended/pytorch_lora_weights.safetensors
 
 morph:
   mode: pixel          # pixel | lora | embedding
