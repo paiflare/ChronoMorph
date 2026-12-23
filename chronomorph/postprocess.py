@@ -9,16 +9,25 @@ from PIL import Image
 from .config import PostprocessConfig
 
 
-def apply(frames: list[np.ndarray], cfg: PostprocessConfig) -> list[np.ndarray]:
+def apply(frames: list[np.ndarray], cfg: PostprocessConfig, gpu: bool = False) -> list[np.ndarray]:
     """Применить включённые шаги пост-обработки."""
     # TODO(«ПОЛИРОВКА»)
+    if len(frames) == 0:
+        return frames
+    
     result = [frame.copy() for frame in frames]
 
     if cfg.upscale:
-        result = cpu_upscale(result)
+        if gpu:
+            result = upscale_realesrgan(result)
+        else:
+            result = upscale_cpu(result)
 
     if cfg.rife:
-        result = interpolate_linear(result, 2)
+        if gpu:
+            result = interpolate_rife(result, 2)
+        else:
+            result = interpolate_linear(result, 2)
 
     if (cfg.color) and (len(result) > 1):
         for i in range(1, len(result)):
@@ -27,7 +36,71 @@ def apply(frames: list[np.ndarray], cfg: PostprocessConfig) -> list[np.ndarray]:
     return result
 
 
-def cpu_upscale(frames: list[np.ndarray]) -> list[np.ndarray]:
+def upscale_realesrgan(frames: list[np.ndarray]) -> list[np.ndarray]:
+    from basicsr.archs.rrdbnet_arch import RRDBNet
+    from realesrgan import RealESRGANer
+
+    model = RRDBNet(
+        num_in_ch=3,
+        num_out_ch=3,
+        num_feat=64,
+        num_block=23,
+        num_grow_ch=32,
+        scale=2,
+    )
+
+    upsampler = RealESRGANer(
+        scale=2,
+        model_path="https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.1/RealESRGAN_x2plus.pth",
+        model=model,
+        half=True,
+        device="cuda",
+    )
+
+    result = []
+    for frame in frames:
+        is_gray = frame.ndim == 2
+        rgb = np.stack([frame] * 3, axis=-1) if is_gray else frame
+
+        bgr = rgb[:, :, ::-1]
+        out_bgr, _ = upsampler.enhance(bgr, outscale=2)
+        out_rgb = out_bgr[:, :, ::-1]
+
+        if is_gray:
+            out_rgb = out_rgb[:, :, 0]
+
+        result.append(out_rgb.astype(np.uint8))
+
+    return result
+
+
+def interpolate_rife(frames: list[np.ndarray], factor: int = 2) -> list[np.ndarray]:
+    if factor != 2:
+        raise NotImplementedError("RIFE-обертка поддерживает только factor=2")
+
+    if len(frames) <= 1:
+        return [frame.copy() for frame in frames]
+
+    from rife_ncnn_vulkan_python import Rife
+
+    rife = Rife(gpuid=0)
+    result = []
+
+    for i in range(len(frames) - 1):
+        result.append(frames[i].copy())
+
+        img0 = Image.fromarray(frames[i].astype(np.uint8))
+        img1 = Image.fromarray(frames[i + 1].astype(np.uint8))
+
+        mid_img = rife.process(img0, img1)
+        result.append(np.array(mid_img, dtype=np.uint8))
+
+    result.append(frames[-1].copy())
+
+    return result
+
+
+def upscale_cpu(frames: list[np.ndarray]) -> list[np.ndarray]:
     result = []
 
     for frame in frames:
