@@ -14,7 +14,7 @@ def test_load_day1(repo_root: Path) -> None:
     assert cfg.backend == "sd15"
     assert cfg.resolution == 512
     assert cfg.fps == 8
-    assert cfg.max_frames == 40
+    assert cfg.max_frames == 80
     assert "anime" in cfg.styles
     assert cfg.timeline[0].style == "anime"
     assert cfg.controlnet.enabled is False
