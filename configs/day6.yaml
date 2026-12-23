@@ -1,0 +1,10 @@
+# День 6: полировка. Апскейл, интерполяция кадров, цвет.
+extends: day5.yaml
+
+output: outputs/day6/demo.mp4
+
+postprocess:
+  upscale: true
+  rife: true
+  color: true
+  audio: true
