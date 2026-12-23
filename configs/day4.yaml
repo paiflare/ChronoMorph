@@ -16,6 +16,8 @@ lora:
     arcane: data/styles/arcane/arcane_offset.safetensors
     gta: data/styles/gta/gta5_artwork.safetensors
     pixel: data/styles/pixel/8bitdiffuser.safetensors
+    arcane_manual: data/styles/arcane_manual/pytorch_lora_weights.safetensors
+    darksouls: data/styles/DarkSoulsExtended/pytorch_lora_weights.safetensors
 
 morph:
   mode: pixel          # pixel | lora | embedding

@@ -50,7 +50,6 @@ class AnimateDiffConfig:
     window: int = 16
     overlap: int = 4
     steps: int = 6
-    lightning: bool = True
 
 
 @dataclass

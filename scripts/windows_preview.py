@@ -8,6 +8,9 @@
 
 from __future__ import annotations
 
+
+import csv
+
 import argparse
 import sys
 from pathlib import Path
@@ -17,7 +20,9 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from chronomorph.config import load_config
-
+from chronomorph.windows import plan_windows
+from chronomorph.schedule import build_plan
+from chronomorph.backends.animatediff import plan_window_styles
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
@@ -40,20 +45,54 @@ def window_rows(cfg, n_frames: int | None = None) -> list[dict]:
     Постройте план кадров через schedule.build_plan(total, cfg), разрежьте
     его по окнам и используйте animatediff.plan_window_styles.
     """
-    # TODO(«ПРЕДПРОСМОТР ОКОН»)
-    raise NotImplementedError(
-        "Зона «предпросмотр окон»: реализуйте window_rows — "
-        "см. docs/tasks/day5.md."
-    )
+
+    promt_to_style={}
+
+    for name,style in cfg.styles.items():
+        promt_to_style[style.prompt]=name
+    if (n_frames is None):
+        n_frames=cfg.max_frames
+
+    res:list[dict]=[]
+    window = cfg.animatediff.window
+    overlap = cfg.animatediff.overlap
+
+    plan=build_plan(n_frames,cfg)
+    windows=plan_windows(n_frames,window,overlap)
+    idx=0
+    for l,r in windows:
+        styles, _ = plan_window_styles(plan[l:r])
+        for i in range(len(styles)):
+            styles[i]=promt_to_style[styles[i].prompt]
+        tmp:dict={}
+        tmp['start']=l
+        tmp['end']=r
+        tmp["length"] = r - l
+        tmp['index']=idx
+        if(idx==0):
+            tmp['overlap_prev']=0
+        else:
+            tmp['overlap_prev']=overlap
+        tmp['styles']=", ".join(styles)
+        res.append(tmp)
+        idx+=1
+
+    return res
 
 
 def write_preview(rows: list[dict], path: str | Path) -> Path:
-    """Записать таблицу окон в CSV, создав папки."""
-    # TODO(«ПРЕДПРОСМОТР ОКОН»)
-    raise NotImplementedError(
-        "Зона «предпросмотр окон»: реализуйте write_preview — "
-        "см. docs/tasks/day5.md."
-    )
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    
+    with open(path, "w", encoding="utf-8", newline="") as file:
+        writer = csv.DictWriter(
+        file,
+        fieldnames=["index", "start", "end", "length", "overlap_prev", "styles"]
+        )
+        writer.writeheader()
+        writer.writerows(rows)
+    
+    return path
 
 
 def main(argv: list[str] | None = None) -> int:
