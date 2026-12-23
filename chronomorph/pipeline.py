@@ -7,7 +7,7 @@ from pathlib import Path
 
 from . import generate, io_video, metrics, postprocess, schedule
 from .config import AppConfig
-
+from dataclasses import asdict
 
 def run(cfg: AppConfig) -> Path:
     started = time.time()
@@ -30,12 +30,13 @@ def run(cfg: AppConfig) -> Path:
     print(f"[3/4] rendering (backend={cfg.backend})")
     frames = generate.generate(clip, plan, cfg)
     frames = postprocess.apply(frames, cfg.postprocess)
+    out_fps = 2 * cfg.fps if cfg.postprocess.rife else cfg.fps
 
     print(f"[4/4] saving {cfg.output}")
     io_video.save_video(
         frames,
         cfg.output,
-        fps=cfg.fps,
+        fps=out_fps,
         audio_source=clip.source_path if cfg.postprocess.audio else None,
     )
 
@@ -43,14 +44,18 @@ def run(cfg: AppConfig) -> Path:
         frames,
         cfg.output,
     )
-
+    config_dict=asdict(cfg)
+    for key,val in config_dict.items():
+        if(isinstance(val,Path)):
+            config_dict[key]=str(val)
+        
     payload = {
         "input": str(cfg.input),
         "output": str(cfg.output),
         "backend": cfg.backend,
         "frames": len(frames),
         "resolution": [int(frames[0].shape[1]), int(frames[0].shape[0])],
-        "fps": cfg.fps,
+        "fps": out_fps,
         "seed": cfg.seed,
         "layers": {
             "controlnet": cfg.controlnet.enabled,
@@ -69,6 +74,7 @@ def run(cfg: AppConfig) -> Path:
             "strength": cfg.render.strength,
         },
         "elapsed_sec": round(time.time() - started, 2),
+        "config" : config_dict
     }
     if cfg.metrics.flicker:
         payload["flicker"] = round(metrics.flicker(frames), 6)

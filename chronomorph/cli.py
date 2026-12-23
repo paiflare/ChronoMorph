@@ -57,6 +57,26 @@ def _parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Показать план и время, ничего не рендерить.",
     )
+    run.add_argument(
+        "--upscale",
+        action="store_true",
+        help="Увеличить разрешение видео в 2 раза."
+    )
+    run.add_argument(
+        "--rife",
+        action="store_true",
+        help="Увеличить количество кадров в 2 раза"
+    )
+    run.add_argument(
+        "--color",
+        action="store_true",
+        help="Включить цветовое согласование кадров."
+    )
+    run.add_argument(
+        "--no-audio",
+        action="store_true",
+        help="Выключить звук"
+    )
 
     demo = sub.add_parser(
         "demo",
@@ -111,6 +131,15 @@ def main(argv: list[str] | None = None) -> int:
 
 def _cmd_run(args: argparse.Namespace) -> int:
     cfg = load_config(args.config)
+    if(args.upscale):
+        cfg.postprocess.upscale=True
+    if(args.rife):
+        cfg.postprocess.rife=True
+    if(args.color):
+        cfg.postprocess.color=True
+    if(args.no_audio):
+        cfg.postprocess.audio=False
+    
     cfg = with_overrides(
         cfg,
         backend=args.backend,
@@ -124,6 +153,8 @@ def _cmd_run(args: argparse.Namespace) -> int:
     # TODO(«ПЛАТФОРМА»)
     # Применить --morph-mode / --easing / --transition к cfg.morph
     # (например, через dataclasses.replace) и провалидировать конфиг.
+   
+
     if(args.morph_mode is not None):
         cfg.morph.mode=args.morph_mode
     if(args.easing is not None):
@@ -144,7 +175,12 @@ def _cmd_run(args: argparse.Namespace) -> int:
             f"easing={cfg.morph.easing} "
             f"transition={cfg.morph.transition}"
         )
-
+        print(
+            f"postprocess: upscale={cfg.postprocess.upscale} "
+            f"rife={cfg.postprocess.rife} "
+            f"color={cfg.postprocess.color} "
+            f"audio={cfg.postprocess.audio}"
+        )
         clip = io_video.load_video(
             cfg.input,
             fps=cfg.fps,
