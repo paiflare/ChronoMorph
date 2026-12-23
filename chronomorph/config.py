@@ -42,7 +42,7 @@ class ControlNetConfig:
 class LoraConfig:
     enabled: bool = False
     adapters: dict[str, str] = field(default_factory=dict)
-
+    weights: dict[str, float] = field(default_factory=dict)
 
 @dataclass
 class AnimateDiffConfig:
