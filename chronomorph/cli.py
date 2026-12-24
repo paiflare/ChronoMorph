@@ -178,8 +178,7 @@ def _print_run_summary(cfg) -> None:
         f"color={pp['color']} audio={pp['audio']}"
     )
     print(
-        f"metrics: flicker={me['flicker']} warped={me['warped']} "
-        f"style={me['style']} structure={me['structure']}"
+        f"metrics: flicker={me['flicker']} structure={me['structure']} "
     )
     print("timeline:")
     for point in d["timeline"]:
