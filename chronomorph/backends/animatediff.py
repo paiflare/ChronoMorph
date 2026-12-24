@@ -177,6 +177,8 @@ class AnimateDiffRenderer:
             "num_inference_steps": cfg.animatediff.steps,
             "guidance_scale": cfg.render.guidance,
             "generator": generator,
+            "width": size,
+            "height": size
         }
 
         if self._pipe_flag:
@@ -188,8 +190,6 @@ class AnimateDiffRenderer:
             args["strength"] = cfg.render.strength
         else:
             args["num_frames"] = target_len
-            args["width"] = size
-            args["height"] = size
 
         output = self._pipe(**args)
 
