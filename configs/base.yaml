@@ -28,7 +28,7 @@ styles:
       photo, realistic, blurry, low quality, deformed, extra fingers, watermark, text
   arcane_manual:
     prompt: >-
-      arcane style, painterly 3D animation, hand-painted brush strokes, grim dark atmosphere
+      fortiche arcane style, painterly 3D animation, hand-painted brush strokes, grim dark atmosphere
     negative: >-
       photo, realistic, low quality, deformed, extra fingers, watermark, text, logo
   gta:
