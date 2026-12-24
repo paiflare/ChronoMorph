@@ -76,7 +76,7 @@ class PostprocessConfig:
 @dataclass
 class MetricsConfig:
     flicker: bool = True
-    structure: bool = False  # сохранность структуры
+    structure: bool = True  # сохранность структуры
 
 
 @dataclass
