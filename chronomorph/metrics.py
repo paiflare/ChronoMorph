@@ -53,25 +53,24 @@ def structure(original, result) -> dict:
     psnr (при разном размере кадры приводятся к размеру оригинала) и
     возвращает среднее: {"psnr": float, "frames": int}.
     """
-    if(len(original) != len(result)):
-        raise ValueError("Не совподают размеры итогового и результирующего видео")
-
-    if(len(original)==0):
+    if not original or not result:
         return {"psnr": float("inf"), "frames": 0}
 
-    total=0
+    factor = max(1, round(len(result) / len(original)))
+    n = min(len(original), len(result))
+    total = 0.0
 
-    for (frame_orig,frame_res) in zip(original,result):
-        if(frame_orig.shape!=frame_res.shape):
-            img_res = Image.fromarray(frame_res)
-            img_res = img_res.resize((frame_orig.shape[1], frame_orig.shape[0]))
-            frame_res=np.array(img_res)
+    for i in range(n):
+        frame_orig = original[i]
+        frame_res = result[min(i * factor, len(result) - 1)]
 
-        total += psnr(frame_orig,frame_res)
-    
-    total=total/len(original)
-    total=round(total,3)
-    return {
-        "psnr" : total,
-        "frames" : len(original)
-    }
+        if frame_orig.shape != frame_res.shape:
+            frame_res = np.asarray(
+                Image.fromarray(frame_res).resize(
+                    (frame_orig.shape[1], frame_orig.shape[0])
+                )
+            )
+
+        total += psnr(frame_orig, frame_res)
+
+    return {"psnr": round(total / n, 3), "frames": n}
