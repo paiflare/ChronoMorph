@@ -92,6 +92,7 @@ class AnimateDiffRenderer:
         self._torch = None
         self._device = "cpu"
         self._pipe_flag = False
+        self._use_controlnet = False
 
     def _load(self) -> None:
         """Лениво загрузить MotionAdapter, пайплайн и LoRA-адаптеры.
@@ -112,11 +113,38 @@ class AnimateDiffRenderer:
         motion_adapter = diffusers.MotionAdapter.from_pretrained(
             MOTION_ADAPTER_ID, torch_dtype=dtype
         )
-        pipeline = getattr(diffusers, "AnimateDiffVideoToVideoPipeline", None)
-        self._pipe_flag = pipeline is not None
-        if not self._pipe_flag:
-            pipeline = diffusers.AnimateDiffPipeline
-        pipe = pipeline.from_pretrained(self.cfg.render.model_id, motion_adapter=motion_adapter, torch_dtype=dtype)
+        if self.cfg.controlnet.enabled:
+            from .sd15 import CONTROLNET_MODELS
+
+            controlnet = diffusers.ControlNetModel.from_pretrained(
+                CONTROLNET_MODELS[self.cfg.controlnet.kind], torch_dtype=dtype
+            )
+            pipeline = getattr(
+                diffusers, "AnimateDiffVideoToVideoControlNetPipeline", None
+            )
+            if pipeline is None:
+                raise RuntimeError(
+                    "Нужен diffusers с AnimateDiffVideoToVideoControlNetPipeline"
+                )
+            self._pipe_flag = True
+            self._use_controlnet = True
+            pipe = pipeline.from_pretrained(
+                self.cfg.render.model_id,
+                motion_adapter=motion_adapter,
+                controlnet=controlnet,
+                torch_dtype=dtype,
+            )
+        else:
+            self._use_controlnet = False
+            pipeline = getattr(diffusers, "AnimateDiffVideoToVideoPipeline", None)
+            self._pipe_flag = pipeline is not None
+            if not self._pipe_flag:
+                pipeline = diffusers.AnimateDiffPipeline
+            pipe = pipeline.from_pretrained(
+                self.cfg.render.model_id,
+                motion_adapter=motion_adapter,
+                torch_dtype=dtype,
+            )
         if self.cfg.lora.enabled:
             for key, value in self.cfg.lora.adapters.items():
                 lora_path = Path(value)
@@ -150,6 +178,7 @@ class AnimateDiffRenderer:
             prompt: str,
             negative: str,
             seed: int,
+            control_frames: list[np.ndarray] | None = None,
     ) -> list[np.ndarray]:
         """Отрендерить одно окно кадров одним промптом.
 
@@ -190,6 +219,15 @@ class AnimateDiffRenderer:
             args["strength"] = cfg.render.strength
         else:
             args["num_frames"] = target_len
+
+        if self._use_controlnet:
+            if control_frames is None:
+                raise ValueError("Для ControlNet нужны контрольные карты окна.")
+            args["conditioning_frames"] = [
+                Image.fromarray(f).convert("RGB").resize((size, size))
+                for f in control_frames
+            ]
+            args["controlnet_conditioning_scale"] = cfg.controlnet.weight
 
         output = self._pipe(**args)
 
@@ -254,7 +292,11 @@ class AnimateDiffRenderer:
         
         if self._pipe is None:
             self._load()
-        
+        if self._use_controlnet and control_maps is None:
+            raise ValueError(
+                "При использовании ControlNet необходимо передать control_maps"
+            )
+
         windows = plan_windows(
             clip.n_frames, cfg.animatediff.window, cfg.animatediff.overlap
         )
@@ -267,6 +309,9 @@ class AnimateDiffRenderer:
             win_plan = plan[start:end]
             styles, recipes = plan_window_styles(win_plan)
 
+            control_slice = (
+                control_maps[start:end] if self._use_controlnet else None
+            )
             rendered_by_style: dict[StylePass, list[np.ndarray]] = {}
             for style_idx, style in enumerate(styles):
                 synthetic_plan = FramePlan(
@@ -277,8 +322,12 @@ class AnimateDiffRenderer:
                 )
                 self._set_adapters(synthetic_plan, cfg)
                 pass_seed = cfg.seed + start + style_idx * 1000
+                run_kwargs = {}
+                if self._use_controlnet:
+                    run_kwargs["control_frames"] = control_slice
                 rendered_by_style[style] = self._run_window(
-                    cfg, win_frames, style.prompt, style.negative, pass_seed
+                    cfg, win_frames, style.prompt, style.negative, pass_seed,
+                    **run_kwargs,
                 )
 
             win_result: list[np.ndarray] = []
