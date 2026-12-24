@@ -57,10 +57,8 @@ def run(cfg: AppConfig) -> Path:
 
     if cfg.metrics.flicker:
         payload["flicker"] = round(metrics.flicker(frames), 6)
-    if cfg.metrics.warped:
-        payload["warped_flicker"] = round(metrics.warped_flicker(frames), 6)
     if cfg.metrics.structure:
-        payload["structure"] = metrics.structure(metrics.gray_stack(frames))
+        payload["structure"] = metrics.structure(clip.frames, frames)
 
     report_path = cfg.output.with_suffix(".metrics.json")
     metrics.write_report(report_path, payload)

@@ -76,8 +76,6 @@ class PostprocessConfig:
 @dataclass
 class MetricsConfig:
     flicker: bool = True
-    warped: bool = False  # flicker с выравниванием по оптическому потоку
-    style: bool = False  # сходство со стилем
     structure: bool = False  # сохранность структуры
 
 
