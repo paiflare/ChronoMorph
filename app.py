@@ -2,6 +2,7 @@
 
 import json
 import math
+import numpy as np
 import os
 import re
 import sys
@@ -66,14 +67,21 @@ def ready_options():
     from chronomorph import metrics, postprocess
     from chronomorph.config import PostprocessConfig
 
+    frame = np.zeros((8, 8, 3), dtype=np.uint8)
+    pair = [frame, frame]
     flags = {
         "warped": hasattr(metrics, "warped_flicker"),
         "structure": all(hasattr(metrics, k) for k in ("structure", "gray_stack")),
         "style_metric": False,
     }
-    for key in ("upscale", "color", "rife"):
+    probes = {
+        "upscale": lambda: postprocess.apply([frame], PostprocessConfig(upscale=True)),
+        "rife": lambda: postprocess.apply(pair, PostprocessConfig(rife=True)),
+        "color": lambda: postprocess.apply(pair, PostprocessConfig(color=True)),
+    }
+    for key, probe in probes.items():
         try:
-            postprocess.apply([], PostprocessConfig(**{key: True}))
+            probe()
             flags[key] = True
         except NotImplementedError:
             flags[key] = False
@@ -564,15 +572,16 @@ def preset_names():
 
 def result(path):
     m = json.loads(path.with_suffix(".metrics.json").read_text(encoding="utf-8"))
-    w, h = m["resolution"]
+    w, h = m["out_resolution"]
     summary = (
         f"**Готово**　 ·　 {m['backend']}　 ·　 {w} × {h}　 ·　 "
-        f"{m['fps']:g} FPS　 ·　 кадры: {m['frames']}　 ·　 {m['elapsed_sec']} с"
+        f"{m['out_fps']:g} FPS　 ·　 кадры: {m['frames']}　 ·　 {m['elapsed_sec']} с"
     )
-    layers = m.get("layers", {})
     if m["backend"] == "sd15":
-        active = [k for k in ("lora", "controlnet", "animatediff") if layers.get(k)]
-        if layers.get("animatediff") and "controlnet" in active:
+        active = [
+            k for k in ("lora", "controlnet", "animatediff") if m.get(k, {}).get("enabled")
+        ]
+        if m.get("animatediff", {}).get("enabled") and "controlnet" in active:
             active[active.index("controlnet")] = (
                 "карты ControlNet (без влияния на видео)"
             )
@@ -580,7 +589,7 @@ def result(path):
             " · "
             + " + ".join(["SD 1.5", *active])
             + " · Morph "
-            + layers.get("morph", "off")
+            + m.get("morph", {}).get("mode", "off")
             + f" · Guidance {m['render']['guidance']:g}"
         )
     return str(path), summary, m

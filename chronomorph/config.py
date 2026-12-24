@@ -7,7 +7,7 @@
 from __future__ import annotations
 
 import copy
-from dataclasses import dataclass, field, fields, replace
+from dataclasses import asdict, dataclass, field, fields, is_dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -233,6 +233,25 @@ def with_overrides(cfg: AppConfig, **kwargs: Any) -> AppConfig:
     updated = replace(cfg, **clean)
     validate(updated)
     return updated
+
+
+def _jsonable(value):
+    """Привести значение к JSON-типу: Path -> str, dataclass -> dict."""
+    if isinstance(value, Path):
+        return str(value)
+    if is_dataclass(value):
+        return {f.name: _jsonable(getattr(value, f.name)) for f in fields(value)}
+    if isinstance(value, dict):
+        return {str(key): _jsonable(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_jsonable(item) for item in value]
+    return value
+
+
+def config_to_dict(cfg: AppConfig) -> dict:
+    """Полный JSON-снимок конфига запуска. Единый источник для metrics.json
+    и вывода в консоль."""
+    return _jsonable(asdict(cfg))
 
 
 def validate(cfg: AppConfig) -> None:

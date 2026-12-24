@@ -21,9 +21,9 @@ def record(path, names):
         metrics = json.loads(
             path.with_suffix(".metrics.json").read_text(encoding="utf-8")
         )
-        width, height = map(int, metrics["resolution"])
+        width, height = map(int, metrics["out_resolution"])
         frames = int(metrics["frames"])
-        fps = float(metrics["fps"])
+        fps = float(metrics["out_fps"])
         duration = frames / fps
         elapsed = float(metrics["elapsed_sec"])
         source = (
@@ -33,8 +33,6 @@ def record(path, names):
             stamp = datetime.strptime(path.stem, "%Y-%m-%d_%H-%M-%S_%f")
         except ValueError:
             stamp = datetime.fromtimestamp(path.stat().st_mtime)
-        if not isinstance(metrics.get("layers", {}), dict):
-            return None
     except (OSError, ValueError, KeyError, TypeError, ZeroDivisionError, OverflowError):
         return None
 
@@ -111,7 +109,14 @@ def player(row):
         return '<div class="blank">Выберите готовое видео для просмотра.</div>'
     path = row["path"]
     url = media_url(path)
-    layers = row["metrics"].get("layers", {})
+    metrics = row["metrics"]
+
+    def enabled(name):
+        value = metrics.get(name)
+        if isinstance(value, dict):
+            return bool(value.get("enabled"))
+        return bool(value)
+
     tags = [row["model"]] + [
         title
         for name, title in (
@@ -119,12 +124,12 @@ def player(row):
             (
                 "controlnet",
                 "Карты ControlNet (без влияния на видео)"
-                if layers.get("animatediff")
+                if enabled("animatediff")
                 else "ControlNet",
             ),
             ("animatediff", "AnimateDiff"),
         )
-        if layers.get(name)
+        if enabled(name)
     ]
     stats = (
         ("Размер", row["resolution"]),
