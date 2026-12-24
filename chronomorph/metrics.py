@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-
+from PIL import Image
 import numpy as np
 
 
@@ -33,15 +33,17 @@ def write_report(path: str | Path, payload: dict) -> Path:
 
 
 def psnr(a, b) -> float:
-    """Peak Signal-to-Noise Ratio между двумя массивами/кадрами.
+    if(a.shape != b.shape):
+        raise ValueError("Разные размеры кадров")
 
-    Считается в шкале 0..255: 10·log10(255² / MSE). Больше — ближе.
-    Одинаковые массивы — бесконечность (или очень большое число).
-    """
-    # TODO(«ИЗМЕРЕНИЕ»)
-    raise NotImplementedError(
-        "Зона «измерение»: реализуйте psnr — см. docs/tasks/day7.md."
-    )
+    a=a.astype(np.float32)
+    b=b.astype(np.float32)
+    dif=np.square(a-b)
+    dif=np.mean(dif)
+    if(dif==0):
+        return float("inf")
+    dif=10*np.log10(255*255/dif)
+    return float(dif)
 
 
 def structure(original, result) -> dict:
@@ -51,7 +53,25 @@ def structure(original, result) -> dict:
     psnr (при разном размере кадры приводятся к размеру оригинала) и
     возвращает среднее: {"psnr": float, "frames": int}.
     """
-    # TODO(«ИЗМЕРЕНИЕ»)
-    raise NotImplementedError(
-        "Зона «измерение»: реализуйте structure — см. docs/tasks/day7.md."
-    )
+    if(len(original) != len(result)):
+        raise ValueError("Не совподают размеры итогового и результирующего видео")
+
+    if(len(original)==0):
+        return {"psnr": float("inf"), "frames": 0}
+
+    total=0
+
+    for (frame_orig,frame_res) in zip(original,result):
+        if(frame_orig.shape!=frame_res.shape):
+            img_res = Image.fromarray(frame_res)
+            img_res = img_res.resize((frame_orig.shape[1], frame_orig.shape[0]))
+            frame_res=np.array(img_res)
+
+        total += psnr(frame_orig,frame_res)
+    
+    total=total/len(original)
+    total=round(total,3)
+    return {
+        "psnr" : total,
+        "frames" : len(original)
+    }
