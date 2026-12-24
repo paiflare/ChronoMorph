@@ -1,11 +1,9 @@
 # День 2: форма. ControlNet держит структуру исходника.
-extends: base.yaml
+extends: day1.yaml
 
-input: data/clips/demo.mp4
 output: outputs/day2/demo.mp4
-max_frames: 40
 
 controlnet:
   enabled: true
-  kind: softedge   # depth | softedge | canny | pose
+  kind: depth   # depth | softedge | canny | pose
   weight: 0.6

@@ -47,12 +47,12 @@ def ease_cosine(x: float) -> float:
 def build_plan(n_frames: int, cfg: AppConfig) -> list[FramePlan]:
     """Построить план на каждый кадр."""
     easings = {
-    "linear": ease_linear,
-    "smoothstep": ease_smoothstep,
-    "ease_in": ease_in_cubic,
-    "ease_out": ease_out_cubic,
-    "ease_in_out": ease_in_out_cubic,
-    "cosine": ease_cosine
+        "linear": ease_linear,
+        "smoothstep": ease_smoothstep,
+        "ease_in": ease_in_cubic,
+        "ease_out": ease_out_cubic,
+        "ease_in_out": ease_in_out_cubic,
+        "cosine": ease_cosine
     }
     easing=easings[cfg.morph.easing]
     frame_plans : list[FramePlan]=[]
@@ -95,11 +95,3 @@ def build_plan(n_frames: int, cfg: AppConfig) -> list[FramePlan]:
         frame_plans.append(frame)
     
     return frame_plans
-
-
-# TODO(«ВРЕМЯ и ИНТЕГРАЦИЯ»)
-# Расширьте build_plan на несколько стилей: переходы по timeline, все easing,
-# prompt_b/negative_b, края таймлайна. В режиме morph.mode == "lora" для
-# перехода заполните frame_plan.loras через morph.blend_weights(...).
-# См. docs/tasks/day4.md.
-

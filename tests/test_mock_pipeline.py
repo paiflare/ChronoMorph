@@ -58,4 +58,4 @@ def test_mock_pipeline_reports_morph_mode_when_transition_not_on_first_frame(
     report = json.loads(
         (tmp_path / "morph.metrics.json").read_text(encoding="utf-8")
     )
-    assert report["layers"]["morph"] == "lora"
+    assert report["morph"]["mode"] == "lora"

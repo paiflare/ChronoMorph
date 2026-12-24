@@ -137,7 +137,10 @@ class AnimateDiffRenderer:
         if not weights:
             return
         keys = list(weights.keys())
-        values = list(weights.values())
+        values = [
+            weights[key] * cfg.lora.weights.get(key, 1.0)
+            for key in keys
+        ]
         self._pipe.set_adapters(keys, values)
 
     def _run_window(

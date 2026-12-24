@@ -41,7 +41,7 @@ def test_report_contains_full_config_snapshot(
     run(cfg)
 
     report = json.loads(output.with_suffix(".metrics.json").read_text(encoding="utf-8"))
-    snapshot = report["config"]
+    snapshot = report
     assert snapshot["backend"] == "mock"
     assert snapshot["resolution"] == 64
     assert snapshot["fps"] == cfg.fps
@@ -96,7 +96,8 @@ def test_report_fps_changes_when_rife_enabled(
 
     report = json.loads(output.with_suffix(".metrics.json").read_text(encoding="utf-8"))
     assert report["frames"] == 7
-    assert report["fps"] == pytest.approx(16.0)
+    assert report["fps"] == pytest.approx(8.0)
+    assert report["out_fps"] == pytest.approx(16.0)
 
 
 def test_cli_postprocess_flags_in_dry_run(
@@ -136,3 +137,53 @@ def test_cli_postprocess_flags_in_dry_run(
     assert "color=True" in out
     assert "audio=False" in out
     assert not (tmp_path / "dry6.mp4").exists()
+
+
+def test_run_prints_config_summary_before_pipeline(
+    repo_root: Path,
+    synthetic_clip: Path,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    output = tmp_path / "summary.mp4"
+    code = main(
+        [
+            "run",
+            "--config",
+            str(repo_root / "configs" / "day1.yaml"),
+            "--backend",
+            "mock",
+            "--input",
+            str(synthetic_clip),
+            "--output",
+            str(output),
+            "--max-frames",
+            "2",
+            "--resolution",
+            "64",
+            "--morph-mode",
+            "lora",
+            "--upscale",
+            "--no-audio",
+        ]
+    )
+
+    assert code == 0
+    out = capsys.readouterr().out
+    for token in (
+        "config:",
+        "backend:",
+        "render:",
+        "controlnet:",
+        "lora:",
+        "animatediff:",
+        "morph:",
+        "postprocess:",
+        "metrics:",
+        "timeline:",
+    ):
+        assert token in out
+    assert "mode=lora" in out
+    assert "upscale=True" in out
+    assert "audio=False" in out
+    assert output.exists()

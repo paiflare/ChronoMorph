@@ -6,7 +6,7 @@ import time
 from pathlib import Path
 
 from . import generate, io_video, metrics, postprocess, schedule
-from .config import AppConfig
+from .config import AppConfig, config_to_dict
 
 
 def run(cfg: AppConfig) -> Path:
@@ -30,12 +30,13 @@ def run(cfg: AppConfig) -> Path:
     print(f"[3/4] rendering (backend={cfg.backend})")
     frames = generate.generate(clip, plan, cfg)
     frames = postprocess.apply(frames, cfg.postprocess)
+    out_fps = 2 * cfg.fps if cfg.postprocess.rife else cfg.fps
 
     print(f"[4/4] saving {cfg.output}")
     io_video.save_video(
         frames,
         cfg.output,
-        fps=cfg.fps,
+        fps=out_fps,
         audio_source=clip.source_path if cfg.postprocess.audio else None,
     )
 
@@ -44,32 +45,16 @@ def run(cfg: AppConfig) -> Path:
         cfg.output,
     )
 
-    payload = {
-        "input": str(cfg.input),
-        "output": str(cfg.output),
-        "backend": cfg.backend,
-        "frames": len(frames),
-        "resolution": [int(frames[0].shape[1]), int(frames[0].shape[0])],
-        "fps": cfg.fps,
-        "seed": cfg.seed,
-        "layers": {
-            "controlnet": cfg.controlnet.enabled,
-            "lora": cfg.lora.enabled,
-            "animatediff": cfg.animatediff.enabled,
-            "morph": (
-                cfg.morph.mode
-                if any(frame.prompt_b for frame in plan)
-                else "off"
-            ),
-        },
-        "render": {
-            "model_id": cfg.render.model_id,
-            "steps": cfg.render.steps,
-            "guidance": cfg.render.guidance,
-            "strength": cfg.render.strength,
-        },
-        "elapsed_sec": round(time.time() - started, 2),
-    }
+    payload = config_to_dict(cfg)
+    payload.update(
+        {
+            "frames": len(frames),
+            "out_resolution": [int(frames[0].shape[1]), int(frames[0].shape[0])],
+            "out_fps": out_fps,
+            "elapsed_sec": round(time.time() - started, 2),
+        }
+    )
+
     if cfg.metrics.flicker:
         payload["flicker"] = round(metrics.flicker(frames), 6)
     if cfg.metrics.warped:
