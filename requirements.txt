@@ -1,5 +1,6 @@
-# Ядро ML-стека. torch ставится отдельно: scripts/install_torch.sh
-# Версии зафиксированы под связку SD1.5 + ControlNet + AnimateDiff.
+# ===== Ядро ML-стека =====
+# torch/torchvision ставятся отдельно под машину (CPU/CUDA):
+#     bash scripts/install_torch.sh
 diffusers==0.31.0
 transformers==4.46.3
 accelerate==1.1.1
@@ -7,13 +8,26 @@ peft==0.13.2
 safetensors==0.4.5
 huggingface-hub==0.26.2
 
-# Утилиты
-# numpy 1.x — проверенная связка со стеком diffusers 0.31 / transformers 4.46
-numpy>=1.26,<2
+# ===== Утилиты, видео и изображения =====
+numpy==1.26.4
+scipy==1.13.1
 Pillow>=10,<14
 PyYAML>=6,<7
 tqdm>=4.66,<5
 imageio-ffmpeg>=0.5,<1
+matplotlib>=3.8,<4
 
-# Тесты (нужны с первого дня)
+# ===== UI (день 6, Gradio) =====
+# pandas нужен gradio; версия 3.x несовместима с numpy 1.26 и падает при импорте.
+gradio==5.12.0
+pandas==2.3.3
+opencv-python-headless==4.11.0.86
+
+# ===== Тесты =====
 pytest>=8,<10
+
+# ===== Опционально, только для GPU-путей постобработки (день 6) =====
+# Эти пакеты тяжёлые и не нужны для CPU-фолбэков/тестов:
+#   realesrgan==0.3.0
+#   basicsr==1.4.2
+#   rife-ncnn-vulkan-python

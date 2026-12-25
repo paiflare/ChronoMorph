@@ -23,22 +23,22 @@ styles:
       photo, realistic, blurry, low quality, deformed, extra fingers
   arcane:
     prompt: >-
-      arcane style, Jinx from Arcane, long blue braids, dark outfit and atmosphere, dark painterly 3D animation, exact pose
+      arcane style, painterly 3D animation, dark dramatic lighting, detailed background
     negative: >-
-      photo, realistic, blurry, low quality, deformed, extra fingers, watermark
+      photo, realistic, blurry, low quality, deformed, extra fingers, watermark, text
   arcane_manual:
     prompt: >-
-      arcane style, painterly 3D animation, hand-painted brush textures, dark grim atmosphere, heavy sculpted shadows, preserve exact pose and identity
+      fortiche arcane style, painterly 3D animation, hand-painted brush strokes, grim dark atmosphere
     negative: >-
-      photo, realistic, low quality, deformed, extra fingers, watermark
+      photo, realistic, low quality, deformed, extra fingers, watermark, text, logo
   gta:
     prompt: >-
-      gtav style, game artwork, bold poster shading, a person walking down a street
+      gtav style, game artwork, bold poster shading, detailed environment
     negative: >-
       photo, blurry, low quality, deformed, extra fingers, watermark, text
   pixel:
     prompt: >-
-      pixel_art, 8-bit, blocky, low-res, a person walking down a street
+      pixel art, 8-bit, crisp pixel clusters, limited palette
     negative: >-
       photo, realistic, blurry, smooth gradients, low quality, watermark
   darksouls:
