@@ -1,124 +1,210 @@
 # ChronoMorph
 
-Видеоредактор, который переводит короткое видео (5–10 секунд) в художественный
-стиль. Содержание (позы, лица, геометрия) берётся из исходника, меняется
-только манера.
-
-Каждый день в репозитории появляются новые тесты и блоки с `TODO`,
-которые команда должна реализовать. Каждый день заканчивается работающим
-артефактом.
-
-## Стек
-
-Python 3.11, numpy, Pillow, PyYAML, ffmpeg. Для реального рендера —
-Stable Diffusion 1.5 (img2img) и `diffusers` (см. `requirements.txt`).
+Видеоредактор, который переводит короткое видео в художественный стиль.
+Содержание (позы, лица, геометрия) берётся из исходника, меняется только манера:
+стиль, переходы между стилями, временная согласованность и постобработка.
 
 ## Быстрый старт
 
-Нужны **Python 3.11** и ffmpeg (или `imageio-ffmpeg`, ставится с зависимостями).
+Нужны Python 3.11+ и `ffmpeg` (или пакет `imageio-ffmpeg`, он ставится с зависимостями).
 
 ```bash
 python3.11 -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-bash scripts/install_torch.sh      # torch под вашу машину (CUDA/CPU)
+bash scripts/install_torch.sh      # torch/torchvision под CPU или CUDA
 
+python -m chronomorph doctor       # проверить окружение, GPU, ffmpeg
+python -m chronomorph demo         # быстрый mock-ролик без GPU
+pytest -q                          # CPU-тесты; GPU-тест пропускается без CUDA
+```
+
+`torch` не входит в `requirements.txt` и ставится отдельно через
+`scripts/install_torch.sh`. Для GPU-рендера нужны скачанные веса и CUDA.
+
+## Схема пайплайна
+
+```text
+входное видео + YAML-конфиг
+          │
+          ▼
+  io_video.load_video ──► Clip (кадры, fps)
+          │
+          ▼
+  schedule.build_plan ──► FramePlan[] (стиль, переход, s(t), LoRA)
+          │
+          ▼
+  generate.generate
+    ├─ animatediff.enabled ──► AnimateDiffRenderer
+    └─ иначе ───────────────► MockRenderer / SD15Renderer
+          │
+          ▼
+  postprocess.apply: upscale → rife → color
+          │
+          ▼
+  io_video.save_video (+ звук) + screenshots
+          │
+          ▼
+  metrics.write_report ──► <output>.metrics.json
+```
+
+В `metrics.json` пишется полный снимок конфига запуска (`config_to_dict`) и
+runtime-поля: `frames`, `out_resolution`, `out_fps`, `elapsed_sec`, метрики
+`flicker`, `psnr`/`structure` при включении.
+
+## Модули
+
+### Ядро (`chronomorph/`)
+
+| Модуль | Что делает |
+|---|---|
+| `types.py` | Общие структуры: `Clip`, `StyleSpec`, `TimelinePoint`, `FramePlan`. |
+| `config.py` | Загрузка YAML с `extends`, вложенные конфиги `render/controlnet/lora/animatediff/morph/postprocess/metrics`, валидация, `config_to_dict`. |
+| `cli.py`, `__main__.py` | CLI-команды `run`, `demo`, `doctor`, `fetch`; вывод итоговых параметров запуска. |
+| `pipeline.py` | Сквозной проход: видео → план → рендер → постобработка → сохранение → отчёт. |
+| `schedule.py` | Таймлайн, easing-кривые, `build_plan`: `s(t)`, `prompt_b/negative_b`, веса LoRA. |
+| `generate.py` | Выбор бэкенда и извлечение ControlNet-карт перед рендером. |
+| `backends/base.py` | Протокол `Renderer` и `build_renderer(cfg)`. |
+| `backends/mock.py` | Детерминированная CPU-стилизация (без нейросети): переходы `pixel`/`wipe`/`radial`, LoRA-режим как пиксельный fallback. |
+| `backends/sd15.py` | SD 1.5 img2img через `diffusers`: LoRA (`set_adapters`), ControlNet, переходы `pixel`/`lora`, ленивые импорты. |
+| `backends/animatediff.py` | AnimateDiff video-to-video окнами: `MotionAdapter`, временная согласованность, ControlNet (`AnimateDiffVideoToVideoControlNetPipeline`), LoRA-веса, рендер уникальных стилей окна и кроссфейд. |
+| `windows.py` | `plan_windows`, `crossfade_weights`, `blend_windows`. |
+| `morph.py` | `blend_frames` (скаляр/маска), `slerp`, `blend_weights`, `make_transition_mask` (`wipe`/`radial`). |
+| `lora.py` | `frame_loras`: какие адаптеры и с какими весами применить к кадру. |
+| `control_maps.py`, `control_maps_aux.py` | Построение карт ControlNet: `depth`, `softedge`, `canny`, `pose`. |
+| `postprocess.py` | `upscale` (CPU Lanczos ×2; опционально Real-ESRGAN), `rife`/`interpolate_linear`, цветосогласование `match_color`. |
+| `metrics.py` | `flicker`, `psnr`, `structure`, запись JSON-отчёта. |
+| `io_video.py` | Чтение/запись видео через ffmpeg, звук, скриншоты, синтетический тестовый клип. |
+| `doctor.py` | Проверка Python, ffmpeg, torch/CUDA, diffusers, весов, конфигов. |
+| `weights.py` | Наборы весов и `fetch` с Hugging Face. |
+
+### UI и скрипты
+
+| Файл | Что делает |
+|---|---|
+| `app.py` | Gradio-студия: загрузка видео, редактор таймлайна, стили/превью, параметры SD/AnimateDiff/ControlNet/postprocess, пресеты, галерея результатов. |
+| `studio_runtime.py` | Фоновый процесс рендера и превью, прогресс, отмена задачи. |
+| `studio_gallery.py`, `studio.css`, `studio.js` | Галерея готовых роликов, плеер и оформление интерфейса. |
+| `scripts/train_lora.py`, `train_lora_data.py`, `train_lora_loop.py`, `train_lora_logger.py` | Подготовка датасета, обучение и сохранение LoRA SD 1.5, лосс-лог и график. |
+| `scripts/ablate.py` | Абляции: последовательный прогон конфигов и сводная таблица метрик. |
+| `scripts/windows_preview.py` | Предпросмотр нарезки на окна AnimateDiff и экспорт CSV. |
+| `scripts/install_torch.sh` | Установка `torch`/`torchvision` под CPU или CUDA. |
+
+### Конфиги и данные
+
+- `configs/base.yaml` — базовая модель, стили и параметры рендера.
+- `configs/dayN.yaml` — конфиги, которые наследуются через `extends` и
+  постепенно включают слои (ControlNet, LoRA, морфинг, AnimateDiff, постобработку).
+- `data/` — клипы, датасеты стилей (`images/` + `captions/`) и референсы;
+  содержимое не коммитится, см. `data/README.md`.
+- `docs/` — задания (`docs/tasks/`), отчёты (`docs/reports/`), шпаргалки.
+- `outputs/` — видео, скриншоты, `*.metrics.json`, результаты UI и пресеты.
+
+## Запуск
+
+### CLI
+
+```bash
+# диагностика окружения
 python -m chronomorph doctor
-python -m chronomorph demo         # без GPU: mock, ~1 секунда
+python -m chronomorph doctor --smoke    # 1 кадр через SD1.5 (нужен GPU)
+
+# быстрый demo без GPU
+python -m chronomorph demo
+
+# dry-run: показать итоговый конфиг и первые кадры плана
+python -m chronomorph run --config configs/day5.yaml \
+  --input data/clips/demo.mp4 --output outputs/day5/demo.mp4 --dry-run
+
+# полный прогон на mock без GPU
+python -m chronomorph run --config configs/day6.yaml --backend mock \
+  --input data/clips/demo.mp4 --output outputs/day6/demo.mp4
+
+# реальный SD 1.5 (нужны GPU и веса)
+python -m chronomorph run --config configs/day6.yaml --backend sd15 \
+  --input data/clips/demo.mp4 --output outputs/day6/demo.mp4
+```
+
+Основные флаги `run`:
+
+- `--backend mock|sd15`, `--input`, `--output`, `--max-frames`, `--resolution`,
+  `--seed`;
+- `--morph-mode pixel|lora|embedding`, `--easing`, `--transition`;
+- `--upscale`, `--rife`, `--color`, `--no-audio`;
+- `--dry-run`.
+
+Веса:
+
+```bash
+python -m chronomorph fetch --set sd15
+python -m chronomorph fetch --set animatediff
+```
+
+### Gradio-студия
+
+```bash
+python app.py
+```
+
+Открывается локально на `127.0.0.1:7862` (порт меняется через
+`CHRONOMORPH_PORT`). Для доступа снаружи используйте SSH-туннель или
+Cloudflare Tunnel; на машине с Gradio должен быть установлен `requirements.txt`.
+
+### Обучение LoRA
+
+```bash
+python scripts/train_lora.py \
+  --data-dir data/styles/<стиль> \
+  --output-dir outputs/lora/<стиль> \
+  --rank 16 --steps 600 --lr 1e-4 --batch-size 4
+```
+
+Датасет: `images/*.png` и `captions/*.txt` с одинаковыми именами. Триггер-фраза
+должна совпадать в капшенах и в `configs/base.yaml`.
+
+### Абляции
+
+```bash
+python scripts/ablate.py --input data/clips/demo.mp4 --backend mock \
+  --max-frames 16 --resolution 256 --out docs/reports/day7.md
+```
+
+### Предпросмотр окон AnimateDiff
+
+```bash
+python scripts/windows_preview.py --config configs/day5.yaml --frames 40 \
+  --out outputs/day5/windows.csv
+```
+
+## Тесты
+
+```bash
 pytest -q
 ```
 
-Сейчас `pytest` **красный** — это нормально: в коде стоят задания дня 1.
-К концу дня он должен стать зелёным.
-
-## Ветки: как устроена работа
-
-| Ветка | Что это | Кому |
-|---|---|---|
-| `master` | живой проект: раздатка дня + накопленный код. **Только чтение**, прямой push закрыт | все видят, ментор мержит PR |
-| `student` | рабочая ветка, где вы пишете | ученики |
-
-Цикл дня:
-
-```bash
-# утром — получить свежие тесты/конфиги и код прошлых дней:
-git switch student
-git pull origin master
-
-# днём — работаете и коммитите в student:
-git add <ваши файлы> && git commit -m "..."
-git pull --rebase && git push origin student
-
-# вечером ментор мержит student → master через Pull Request.
-```
-
-`master` защищён: прямой push запрещён, изменения — только через PR с апрувом
-ментора. Подробности — `docs/tasks/day1.md` и `docs/cheatsheets/git.md`.
-
-## Команды
-
-| Команда | Что делает | GPU |
-|---|---|---|
-| `python -m chronomorph demo` | синтетический клип через mock | нет |
-| `python -m chronomorph run --config ...` | пайплайн по конфигу | для `sd15` |
-| `python -m chronomorph run ... --dry-run` | показать план без рендера | нет |
-| `python -m chronomorph doctor` | версии, CUDA, веса, ffmpeg | нет |
-| `python -m chronomorph doctor --smoke` | 1 кадр через SD1.5 | да |
-| `python -m chronomorph fetch --set <set>` | скачать веса | нет |
-| `pytest -q` | тесты логики (CPU) | нет |
-
-Флаги `run`: `--backend mock|sd15`, `--max-frames`, `--resolution`, `--seed`,
-`--input`, `--output`, `--dry-run`.
-
-## Структура
-
-```
-chronomorph/
-  types.py          общие структуры: Clip, FramePlan, StyleSpec, TimelinePoint
-  config.py         YAML + валидация
-  pipeline.py       сквозной проход (оркестратор, без математики)
-  generate.py       выбор бэкенда, карты контроля, окна
-  io_video.py       ffmpeg: видео <-> кадры, звук                    [день 1]
-  schedule.py       план на каждый кадр                             [день 1]
-  windows.py        окна нарезки видео                              [день 1]
-  metrics.py        flicker и отчёт                                 [день 1]
-  backends/
-    base.py         протокол Renderer + build_renderer
-    mock.py         CPU-заглушка (детерминированная)                 [день 1]
-    sd15.py         SD1.5 img2img                                    [день 1]
-  doctor.py         диагностика окружения
-  weights.py        скачивание весов
-  cli.py            подкоманды                                       [день 1]
-scripts/
-  install_torch.sh  установка torch
-configs/            base.yaml + dayN.yaml
-data/               клипы, датасеты стилей, референсы (не в git)
-docs/               tasks/ (задания), reports/ (отчёты), cheatsheets/
-tests/              CPU-тесты + GPU smoke
-```
+CPU-тесты не требуют torch/diffusers; GPU-smoke вынесен в
+`tests/test_smoke_gpu.py` и пропускается без CUDA.
 
 ## Принципы
 
-1. **Один вход.** Всё через `python -m chronomorph ...`.
-2. **Конфиг — источник правды.** Слой включается флагом, а не правкой
-   оркестратора.
-3. **Слабый контракт.** Модули общаются через `types.py`. Внутри можно менять
-   всё, если тесты проходят.
-4. **Mock-бэкенд.** Пока GPU занят — UI, метрики и склейку делаем на CPU.
-5. **Артефакт каждый день.** Прогон пишет видео + `*.metrics.json`.
+1. **Один вход** — `python -m chronomorph ...` для CLI, `python app.py` для UI.
+2. **Конфиг — источник правды** — слои включаются флагами YAML.
+3. **Слабый контракт** — модули общаются через `types.py`.
+4. **Mock для отладки** — логику, UI и метрики можно проверять на CPU.
+5. **Ленивые импорты** — тяжёлые ML-библиотеки не нужны для тестов и CLI-справки.
 
-## Данные и веса
+## Если что-то не работает
 
-- Веса не в git: `python -m chronomorph fetch --set <set>`.
-- Видео и датасеты не коммитятся: см. `.gitignore` и `data/README.md`.
-- `outputs/` — локальные результаты, тоже не коммитятся.
-
-## Если что-то сломалось
-
-- `ffmpeg не найден` → `pip install imageio-ffmpeg` или системный ffmpeg.
-- `Для backend=sd15 нужны torch и diffusers` → `bash scripts/install_torch.sh`.
-- `CUDA out of memory` → `render.low_vram: true`, уменьшить `resolution`/`max_frames`.
-- Медленно на CPU → `--backend mock` или `demo`.
+- `No module named chronomorph` — запускай из корня репозитория:
+  `python -m chronomorph ...` (именно с `-m`).
+- `ffmpeg не найден` — установи системный `ffmpeg` или `imageio-ffmpeg`.
+- `Для backend=sd15 нужны torch и diffusers` — `bash scripts/install_torch.sh`
+  и `pip install -r requirements.txt`.
+- `CUDA out of memory` (особенно AnimateDiff + ControlNet) — включи
+  `render.low_vram: true`, уменьши `animatediff.window` (например, до 4–8) и
+  `resolution`, проверь свободную GPU через `CUDA_VISIBLE_DEVICES`.
+- `No module named ...` после установки зависимостей — проверь, что
+  активирован нужный `.venv` и запуск идёт из корня проекта.
 
 ## Лицензия
 
